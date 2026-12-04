@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>顔検出／照合システム - Ver 1.02</title>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --win-bg: #d4d0c8;
+      --win-light: #ffffff;
+      --win-shadow: #808080;
+      --win-dark: #404040;
+      --win-blue: #0a246a;
+      --win-blue-grad: #a6caf0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "MS PGothic", "Courier New", monospace;
+      user-select: none;
+    }
+
+    body {
+      background-color: #2b3330;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 14px;
+    }
+
+    .window {
+      width: 100%;
+      max-width: 640px;
+      background-color: var(--win-bg);
+      border-top: 2px solid var(--win-light);
+      border-left: 2px solid var(--win-light);
+      border-right: 2px solid var(--win-dark);
+      border-bottom: 2px solid var(--win-dark);
+      box-shadow: 4px 4px 15px rgba(0, 0, 0, 0.65);
+      padding: 3px;
+    }
+
+    .title-bar {
+      background: linear-gradient(90deg, var(--win-blue), var(--win-blue-grad));
+      color: #fff;
+      font-weight: bold;
+      font-size: 13px;
+      padding: 4px 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      letter-spacing: 0.5px;
+    }
+
+    .title-buttons {
+      display: flex;
+      gap: 2px;
+    }
+
+    .title-btn {
+      width: 16px;
+      height: 14px;
+      background: var(--win-bg);
+      color: #000;
+      font-size: 10px;
+      line-height: 12px;
+      text-align: center;
+      border-top: 1px solid var(--win-light);
+      border-left: 1px solid var(--win-light);
+      border-right: 1px solid var(--win-dark);
+      border-bottom: 1px solid var(--win-dark);
+      font-weight: bold;
+    }
+
+    .content {
+      padding: 10px;
+    }
+
+    .group-box {
+      position: relative;
+      border: 1px solid var(--win-shadow);
+      box-shadow: inset 1px 1px 0 var(--win-light), 1px 1px 0 var(--win-light);
+      padding: 14px 10px 10px 10px;
+      margin-bottom: 12px;
+    }
+
+    .group-title {
+      position: absolute;
+      top: -8px;
+      left: 8px;
+      background-color: var(--win-bg);
+      padding: 0 4px;
+      font-size: 12px;
+      color: #111;
+      font-weight: bold;
+    }
+
+    .cam-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #1a211d;
+      border-top: 2px solid var(--win-shadow);
+      border-left: 2px solid var(--win-shadow);
+      border-right: 2px solid var(--win-light);
+      border-bottom: 2px solid var(--win-light);
+      overflow: hidden;
+    }
+
+    video {
+      display: none;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .win-btn {
+      background-color: var(--win-bg);
+      color: #000;
+      font-size: 12px;
+      font-weight: bold;
+      padding: 4px 8px;
+      cursor: pointer;
+      border-top: 2px solid var(--win-light);
+      border-left: 2px solid var(--win-light);
+      border-right: 2px solid var(--win-dark);
+      border-bottom: 2px solid var(--win-dark);
+    }
+
+    .win-btn:active, .win-btn.active {
+      border-top: 2px solid var(--win-dark);
+      border-left: 2px solid var(--win-dark);
+      border-right: 2px solid var(--win-light);
+      border-bottom: 2px solid var(--win-light);
+      background-color: #c6c2b8;
+    }
+
+    .win-btn.recording {
+      background-color: #b82929;
+      color: #fff;
+    }
+
+    .sticker-bar {
+      margin-top: 8px;
+      padding: 6px;
+      background: #c8c4bc;
+      border-top: 1px solid var(--win-shadow);
+      border-left: 1px solid var(--win-shadow);
+      border-right: 1px solid var(--win-light);
+      border-bottom: 1px solid var(--win-light);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .sticker-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .sticker-chip {
+      background: #e4e0d8;
+      border-top: 1px solid var(--win-light);
+      border-left: 1px solid var(--win-light);
+      border-right: 1px solid var(--win-dark);
+      border-bottom: 1px solid var(--win-dark);
+      padding: 3px 7px;
+      font-size: 12px;
+      cursor: pointer;
+      color: #111;
+    }
+
+    .sticker-chip:active {
+      border-top: 1px solid var(--win-dark);
+      border-left: 1px solid var(--win-dark);
+      border-right: 1px solid var(--win-light);
+      border-bottom: 1px solid var(--win-light);
+    }
+
+    .status-text {
+      font-size: 11px;
+      color: #222;
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .result-card {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #000;
+    }
+
+    .id-box {
+      background: #fff;
+      border-top: 1px solid var(--win-shadow);
+      border-left: 1px solid var(--win-shadow);
+      border-right: 1px solid var(--win-light);
+      border-bottom: 1px solid var(--win-light);
+      padding: 1px 6px;
+      font-family: "Courier New", monospace;
+      font-size: 12px;
+      min-width: 72px;
+      text-align: right;
+    }
+
+    .thumb-frame {
+      aspect-ratio: 3 / 3.2;
+      background: #8f9691;
+      border-top: 2px solid var(--win-shadow);
+      border-left: 2px solid var(--win-shadow);
+      border-right: 2px solid var(--win-light);
+      border-bottom: 2px solid var(--win-light);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .result-card:first-child .thumb-frame {
+      border: 3px solid #a81c1c;
+    }
+
+    .thumb-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .placeholder-txt {
+      font-size: 11px;
+      color: #2c332f;
+      text-align: center;
+    }
+
+    .dl-link {
+      font-size: 11px;
+      color: #0a246a;
+      text-decoration: underline;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    /* Khung video vừa quay */
+    .video-box {
+      margin-top: 10px;
+      padding: 8px;
+      background: #c8c4bc;
+      border-top: 1px solid var(--win-shadow);
+      border-left: 1px solid var(--win-shadow);
+      border-right: 1px solid var(--win-light);
+      border-bottom: 1px solid var(--win-light);
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .video-box.visible {
+      display: flex;
+    }
+
+    .video-box video.preview-player {
+      display: block;
+      width: 100%;
+      max-height: 240px;
+      background: #000;
+      border: 2px solid var(--win-dark);
+    }
+
+    .video-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="window">
+    <div class="title-bar">
+      <span>顔検出／照合 [CCD-CAM 2003]</span>
+      <div class="title-buttons">
+        <div class="title-btn">_</div>
+        <div class="title-btn">□</div>
+        <div class="title-btn">×</div>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="group-box">
+        <span class="group-title">撮影画像</span>
+        <div class="cam-wrapper">
+          <video id="video" autoplay playsinline></video>
+          <canvas id="canvas"></canvas>
+        </div>
+
+        <div class="toolbar">
+          <div class="btn-group">
+            <button class="win-btn" id="snap-btn">● 撮影 (CHỤP)</button>
+            <button class="win-btn" id="rec-btn">⏺ Quay Video</button>
+            <button class="win-btn active" id="mode-everyday">Màu: Đời Thường</button>
+            <button class="win-btn" id="mode-ccd">Màu: CCD Xanh</button>
+            <button class="win-btn active" id="toggle-hud">HUD: BẬT</button>
+            <button class="win-btn" id="flip-cam">⇄ Đổi Cam</button>
+          </div>
+          <span class="status-text" id="status">TRACKING: INIT...</span>
+        </div>
+
+        <div class="sticker-bar">
+          <div class="sticker-row">
+            <span style="font-size:11px;font-weight:bold;">[Sticker]:</span>
+            <button class="sticker-chip" data-type="stamp" data-text="REC ●">REC ●</button>
+            <button class="sticker-chip" data-type="date">Ngày tháng '03</button>
+            <button class="sticker-chip" data-type="stamp" data-text="WARN // ID">WARN // ID</button>
+            <button class="sticker-chip" data-type="emoji" data-text="🐞">🐞</button>
+            <button class="sticker-chip" data-type="emoji" data-text="📼">📼</button>
+            <button class="sticker-chip" data-type="emoji" data-text="👾">👾</button>
+            <button class="sticker-chip" data-type="emoji" data-text="✦">✦</button>
+            <button class="sticker-chip" data-type="emoji" data-text="💿">💿</button>
+            <button class="win-btn" id="upload-sticker-btn" style="padding:3px 7px;">+ Ảnh từ máy</button>
+            <input type="file" id="sticker-file-input" accept="image/*" style="display:none;">
+          </div>
+
+          <div class="sticker-row" style="justify-content: space-between;">
+            <div style="display:flex;align-items:center;gap:6px;font-size:11px;">
+              <span>Cỡ sticker:</span>
+              <input type="range" id="sticker-size" min="0.4" max="2.5" step="0.1" value="1" style="width:90px;">
+            </div>
+            <div class="btn-group">
+              <button class="win-btn" id="del-sticker-btn" style="padding:2px 7px;font-size:11px;">Xóa đang chọn</button>
+              <button class="win-btn" id="clear-stickers-btn" style="padding:2px 7px;font-size:11px;">Xóa hết</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Khung xem lại và tải video vừa quay -->
+        <div class="video-box" id="video-box">
+          <video class="preview-player" id="preview-player" controls playsinline></video>
+          <div class="video-actions">
+            <span id="video-info">VIDEO READY</span>
+            <a class="dl-link" id="download-video-link">[保存 / Tải Video]</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="group-box" style="margin-bottom: 0;">
+        <span class="group-title">照合結果</span>
+        <div class="results-grid">
+          <div class="result-card">
+            <div class="result-header">
+              <span>1位：ID</span>
+              <span class="id-box" id="id-0">00000009</span>
+            </div>
+            <div class="thumb-frame" id="slot-0">
+              <span class="placeholder-txt">NO DATA</span>
+            </div>
+            <a class="dl-link" id="dl-0" style="visibility: hidden;">[保存 / Tải full khung]</a>
+          </div>
+
+          <div class="result-card">
+            <div class="result-header">
+              <span>2位：ID</span>
+              <span class="id-box" id="id-1">00000107</span>
+            </div>
+            <div class="thumb-frame" id="slot-1">
+              <span class="placeholder-txt">NO DATA</span>
+            </div>
+            <a class="dl-link" id="dl-1" style="visibility: hidden;">[保存 / Tải full khung]</a>
+          </div>
+
+          <div class="result-card">
+            <div class="result-header">
+              <span>3位：ID</span>
+              <span class="id-box" id="id-2">00000241</span>
+            </div>
+            <div class="thumb-frame" id="slot-2">
+              <span class="placeholder-txt">NO DATA</span>
+            </div>
+            <a class="dl-link" id="dl-2" style="visibility: hidden;">[保存 / Tải full khung]</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const snapBtn = document.getElementById('snap-btn');
+    const recBtn = document.getElementById('rec-btn');
+    const modeEverydayBtn = document.getElementById('mode-everyday');
+    const modeCcdBtn = document.getElementById('mode-ccd');
+    const toggleHudBtn = document.getElementById('toggle-hud');
+    const flipCamBtn = document.getElementById('flip-cam');
+    const statusText = document.getElementById('status');
+
+    const videoBox = document.getElementById('video-box');
+    const previewPlayer = document.getElementById('preview-player');
+    const videoInfo = document.getElementById('video-info');
+    const downloadVideoLink = document.getElementById('download-video-link');
+
+    const stickerChips = document.querySelectorAll('.sticker-chip');
+    const uploadStickerBtn = document.getElementById('upload-sticker-btn');
+    const stickerFileInput = document.getElementById('sticker-file-input');
+    const stickerSizeSlider = document.getElementById('sticker-size');
+    const delStickerBtn = document.getElementById('del-sticker-btn');
+    const clearStickersBtn = document.getElementById('clear-stickers-btn');
+
+    let showHud = true;
+    let colorMode = 'everyday';
+    let facingMode = 'user';
+    let currentStream = null;
+    const capturedPhotos = [];
+
+    // Trạng thái quay video
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let isRecording = false;
+    let recStartTime = 0;
+    let recTimerInterval = null;
+    let lastVideoUrl = null;
+
+    let detectedFaces = [];
+    let smoothFaces = [];
+    let lastKnownFace = null;
+
+    let stickers = [];
+    let selectedStickerIdx = -1;
+    let isDraggingSticker = false;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+
+    const W = 360;
+    const H = 270;
+    canvas.width = W;
+    canvas.height = H;
+
+    const FULL_W = 600;
+    const FULL_H = 630;
+    const fullExportCanvas = document.createElement('canvas');
+    fullExportCanvas.width = FULL_W;
+    fullExportCanvas.height = FULL_H;
+    const fullCtx = fullExportCanvas.getContext('2d');
+
+    const faceDetection = new FaceDetection({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`
+    });
+
+    faceDetection.setOptions({
+      model: 'short',
+      minDetectionConfidence: 0.72
+    });
+
+    faceDetection.onResults((results) => {
+      const rawList = results.detections || [];
+      detectedFaces = rawList.filter((det) => {
+        const score = det.score ?? (det.V?.[0]?.score) ?? 0.8;
+        const box = det.boundingBox;
+        const hasEyes = Array.isArray(det.landmarks) && det.landmarks.length >= 2;
+        return score >= 0.72 && box && box.width >= 0.14 && box.height >= 0.14 && hasEyes;
+      });
+
+      if (!isRecording) {
+        if (detectedFaces.length > 0) {
+          statusText.textContent = `LOCKED: ${detectedFaces.length} FACE(S)`;
+        } else {
+          statusText.textContent = lastKnownFace ? 'HOLDING LAST TARGET...' : 'SEARCHING TARGET...';
+        }
+      }
+    });
+
+    async function startCamera() {
+      if (currentStream) {
+        currentStream.getTracks().forEach(track => track.stop());
+      }
+      try {
+        currentStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode },
+          audio: false
+        });
+        video.srcObject = currentStream;
+      } catch (err) {
+        alert('Không mở được camera! Hãy chạy qua Live Server (localhost) hoặc HTTPS.');
+        console.error(err);
+      }
+    }
+
+    function drawCameraScene(includeSelection) {
+      ctx.save();
+      if (facingMode === 'user') {
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, -W, 0, W, H);
+      } else {
+        ctx.drawImage(video, 0, 0, W, H);
+      }
+      ctx.restore();
+
+      applyRetroColorFilter();
+
+      ctx.fillStyle = 'rgba(15, 25, 18, 0.06)';
+      for (let y = 0; y < H; y += 3) {
+        ctx.fillRect(0, y, W, 1);
+      }
+
+      if (showHud) {
+        updateAndDrawRealTracking();
+      }
+
+      drawAllStickers(ctx, includeSelection);
+    }
+
+    let lastDetectTime = 0;
+
+    async function renderLoop(timestamp) {
+      if (video.readyState === video.HAVE_ENOUGH_DATA) {
+        if (showHud && timestamp - lastDetectTime > 55) {
+          lastDetectTime = timestamp;
+          await faceDetection.send({ image: video });
+        }
+        // Khi đang quay video thì ẩn khung nét đứt chọn sticker để video sạch
+        drawCameraScene(!isRecording);
+      }
+      requestAnimationFrame(renderLoop);
+    }
+
+    function applyRetroColorFilter() {
+      const imgData = ctx.getImageData(0, 0, W, H);
+      const d = imgData.data;
+
+      for (let i = 0; i < d.length; i += 4) {
+        let r = d[i];
+        let g = d[i + 1];
+        let b = d[i + 2];
+
+        if (colorMode === 'everyday') {
+          const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+          r = r * 0.84 + luma * 0.16;
+          g = g * 0.84 + luma * 0.16;
+          b = b * 0.84 + luma * 0.16;
+
+          const grain = (Math.random() - 0.5) * 10;
+
+          r = r * 1.03 + 12 + grain;
+          g = g * 1.00 + 11 + grain;
+          b = b * 0.88 + 8 + grain;
+        } else {
+          const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+          r = r * 0.65 + luma * 0.35;
+          g = g * 0.65 + luma * 0.35;
+          b = b * 0.65 + luma * 0.35;
+
+          const grain = (Math.random() - 0.5) * 14;
+
+          r = r * 0.88 + 20 + grain;
+          g = g * 0.96 + 26 + grain;
+          b = b * 0.80 + 18 + grain;
+        }
+
+        d[i]     = Math.min(248, Math.max(16, r));
+        d[i + 1] = Math.min(248, Math.max(16, g));
+        d[i + 2] = Math.min(242, Math.max(14, b));
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    function drawFaceHudBoxToCtx(targetCtx, f) {
+      const outerW = f.w * 1.32;
+      const outerH = f.h * 1.48;
+      const outerX = f.cx - outerW / 2;
+      const outerY = f.cy - outerH * 0.54;
+
+      targetCtx.strokeStyle = '#9e1b1b';
+      targetCtx.lineWidth = 2;
+      targetCtx.strokeRect(outerX, outerY, outerW, outerH);
+
+      const innerW = f.w * 0.88;
+      const innerH = f.h * 0.82;
+      const innerX = f.cx - innerW / 2;
+      const innerY = f.cy - innerH * 0.44;
+
+      targetCtx.strokeStyle = '#14246b';
+      targetCtx.lineWidth = 2;
+      targetCtx.strokeRect(innerX, innerY, innerW, innerH);
+
+      const crossSize = Math.max(5, Math.min(9, f.w * 0.045));
+      drawCrossToCtx(targetCtx, f.lx, f.ly, crossSize, '#2b8a2e');
+      drawCrossToCtx(targetCtx, f.rx, f.ry, crossSize, '#d4d12a');
+    }
+
+    function drawCrossToCtx(targetCtx, cx, cy, size, color) {
+      targetCtx.strokeStyle = color;
+      targetCtx.lineWidth = 2;
+      targetCtx.beginPath();
+      targetCtx.moveTo(cx - size, cy - size);
+      targetCtx.lineTo(cx + size, cy + size);
+      targetCtx.moveTo(cx + size, cy - size);
+      targetCtx.lineTo(cx - size, cy + size);
+      targetCtx.stroke();
+    }
+
+    function updateAndDrawRealTracking() {
+      if (detectedFaces.length === 0) {
+        smoothFaces = [];
+        if (lastKnownFace) {
+          drawFaceHudBoxToCtx(ctx, lastKnownFace);
+        }
+        return;
+      }
+
+      const isMirrored = (facingMode === 'user');
+      const lerp = (start, end, amt) => start + (end - start) * amt;
+      smoothFaces = smoothFaces.slice(0, detectedFaces.length);
+
+      detectedFaces.forEach((det, idx) => {
+        const box = det.boundingBox;
+        let rawCenterX = box.xCenter * W;
+        if (isMirrored) rawCenterX = W - rawCenterX;
+
+        const rawCenterY = box.yCenter * H;
+        const rawW = box.width * W;
+        const rawH = box.height * H;
+
+        const kp0 = det.landmarks[0];
+        const kp1 = det.landmarks[1];
+
+        let eye1X = kp0.x * W;
+        let eye2X = kp1.x * W;
+        if (isMirrored) {
+          eye1X = W - eye1X;
+          eye2X = W - eye2X;
+        }
+        const eye1Y = kp0.y * H;
+        const eye2Y = kp1.y * H;
+
+        const leftScreenEye = eye1X < eye2X ? { x: eye1X, y: eye1Y } : { x: eye2X, y: eye2Y };
+        const rightScreenEye = eye1X < eye2X ? { x: eye2X, y: eye2Y } : { x: eye1X, y: eye1Y };
+
+        const target = {
+          cx: rawCenterX,
+          cy: rawCenterY,
+          w: rawW,
+          h: rawH,
+          lx: leftScreenEye.x,
+          ly: leftScreenEye.y,
+          rx: rightScreenEye.x,
+          ry: rightScreenEye.y
+        };
+
+        if (!smoothFaces[idx]) {
+          smoothFaces[idx] = { ...target };
+        } else {
+          const s = smoothFaces[idx];
+          s.cx = lerp(s.cx, target.cx, 0.35);
+          s.cy = lerp(s.cy, target.cy, 0.35);
+          s.w  = lerp(s.w,  target.w,  0.35);
+          s.h  = lerp(s.h,  target.h,  0.35);
+          s.lx = lerp(s.lx, target.lx, 0.45);
+          s.ly = lerp(s.ly, target.ly, 0.45);
+          s.rx = lerp(s.rx, target.rx, 0.45);
+          s.ry = lerp(s.ry, target.ry, 0.45);
+        }
+
+        const f = smoothFaces[idx];
+        if (idx === 0) lastKnownFace = { ...f };
+        drawFaceHudBoxToCtx(ctx, f);
+      });
+    }
+
+    function drawAllStickers(targetCtx, showSelection) {
+      stickers.forEach((st, idx) => {
+        const w = st.baseW * st.scale;
+        const h = st.baseH * st.scale;
+        const left = st.x - w / 2;
+        const top = st.y - h / 2;
+
+        targetCtx.save();
+        if (st.type === 'emoji') {
+          targetCtx.font = `${Math.round(34 * st.scale)}px serif`;
+          targetCtx.textAlign = 'center';
+          targetCtx.textBaseline = 'middle';
+          targetCtx.fillText(st.text, st.x, st.y);
+        } else if (st.type === 'stamp') {
+          targetCtx.fillStyle = 'rgba(15, 22, 18, 0.78)';
+          targetCtx.fillRect(left, top, w, h);
+          targetCtx.strokeStyle = '#d8e6dc';
+          targetCtx.lineWidth = 1.5;
+          targetCtx.strokeRect(left, top, w, h);
+
+          targetCtx.fillStyle = st.text.includes('REC') ? '#ff4d4d' : '#f2d95c';
+          targetCtx.font = `bold ${Math.round(12 * st.scale)}px "Courier New", monospace`;
+          targetCtx.textAlign = 'center';
+          targetCtx.textBaseline = 'middle';
+          targetCtx.fillText(st.text, st.x, st.y);
+        } else if (st.type === 'date') {
+          targetCtx.font = `bold ${Math.round(14 * st.scale)}px "Courier New", monospace`;
+          targetCtx.fillStyle = '#ff9838';
+          targetCtx.shadowColor = 'rgba(255, 90, 0, 0.9)';
+          targetCtx.shadowBlur = 4;
+          targetCtx.textAlign = 'center';
+          targetCtx.textBaseline = 'middle';
+          targetCtx.fillText(st.text, st.x, st.y);
+          targetCtx.shadowBlur = 0;
+        } else if (st.type === 'image' && st.img) {
+          targetCtx.drawImage(st.img, left, top, w, h);
+        }
+
+        if (showSelection && idx === selectedStickerIdx) {
+          targetCtx.strokeStyle = '#ffffff';
+          targetCtx.setLineDash([3, 3]);
+          targetCtx.lineWidth = 1;
+          targetCtx.strokeRect(left - 3, top - 3, w + 6, h + 6);
+          targetCtx.setLineDash([]);
+        }
+        targetCtx.restore();
+      });
+    }
+
+    stickerChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        const type = chip.dataset.type;
+        if (type === 'emoji') {
+          stickers.push({
+            type: 'emoji',
+            text: chip.dataset.text,
+            x: W / 2 + (Math.random() - 0.5) * 40,
+            y: H / 2 + (Math.random() - 0.5) * 40,
+            scale: 1,
+            baseW: 36,
+            baseH: 36
+          });
+        } else if (type === 'stamp') {
+          stickers.push({
+            type: 'stamp',
+            text: chip.dataset.text,
+            x: 65,
+            y: 28,
+            scale: 1,
+            baseW: 84,
+            baseH: 22
+          });
+        } else if (type === 'date') {
+          const now = new Date();
+          const mm = String(now.getMonth() + 1).padStart(2, '0');
+          const dd = String(now.getDate()).padStart(2, '0');
+          stickers.push({
+            type: 'date',
+            text: `'03 ${mm} ${dd}`,
+            x: W - 62,
+            y: H - 20,
+            scale: 1,
+            baseW: 88,
+            baseH: 20
+          });
+        }
+        selectedStickerIdx = stickers.length - 1;
+        stickerSizeSlider.value = 1;
+      });
+    });
+
+    uploadStickerBtn.addEventListener('click', () => stickerFileInput.click());
+
+    stickerFileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxBase = 75;
+          const ratio = img.width / img.height;
+          const baseW = ratio >= 1 ? maxBase : maxBase * ratio;
+          const baseH = ratio >= 1 ? maxBase / ratio : maxBase;
+
+          stickers.push({
+            type: 'image',
+            img,
+            x: W / 2,
+            y: H / 2,
+            scale: 1,
+            baseW,
+            baseH
+          });
+          selectedStickerIdx = stickers.length - 1;
+          stickerSizeSlider.value = 1;
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+      stickerFileInput.value = '';
+    });
+
+    function getCanvasCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: ((clientX - rect.left) / rect.width) * W,
+        y: ((clientY - rect.top) / rect.height) * H
+      };
+    }
+
+    function handlePointerDown(e) {
+      const pos = getCanvasCoords(e);
+      for (let i = stickers.length - 1; i >= 0; i--) {
+        const st = stickers[i];
+        const halfW = (st.baseW * st.scale) / 2 + 6;
+        const halfH = (st.baseH * st.scale) / 2 + 6;
+        if (Math.abs(pos.x - st.x) <= halfW && Math.abs(pos.y - st.y) <= halfH) {
+          selectedStickerIdx = i;
+          stickerSizeSlider.value = st.scale;
+          isDraggingSticker = true;
+          dragOffsetX = pos.x - st.x;
+          dragOffsetY = pos.y - st.y;
+          return;
+        }
+      }
+      selectedStickerIdx = -1;
+    }
+
+    function handlePointerMove(e) {
+      if (!isDraggingSticker || selectedStickerIdx < 0) return;
+      if (e.cancelable) e.preventDefault();
+      const pos = getCanvasCoords(e);
+      stickers[selectedStickerIdx].x = pos.x - dragOffsetX;
+      stickers[selectedStickerIdx].y = pos.y - dragOffsetY;
+    }
+
+    function handlePointerUp() {
+      isDraggingSticker = false;
+    }
+
+    canvas.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('mousemove', handlePointerMove);
+    window.addEventListener('mouseup', handlePointerUp);
+
+    canvas.addEventListener('touchstart', handlePointerDown, { passive: false });
+    window.addEventListener('touchmove', handlePointerMove, { passive: false });
+    window.addEventListener('touchend', handlePointerUp);
+
+    canvas.addEventListener('wheel', (e) => {
+      if (selectedStickerIdx < 0) return;
+      e.preventDefault();
+      const st = stickers[selectedStickerIdx];
+      st.scale = Math.min(2.5, Math.max(0.4, st.scale + (e.deltaY < 0 ? 0.1 : -0.1)));
+      stickerSizeSlider.value = st.scale.toFixed(1);
+    }, { passive: false });
+
+    stickerSizeSlider.addEventListener('input', () => {
+      if (selectedStickerIdx >= 0 && stickers[selectedStickerIdx]) {
+        stickers[selectedStickerIdx].scale = parseFloat(stickerSizeSlider.value);
+      }
+    });
+
+    delStickerBtn.addEventListener('click', () => {
+      if (selectedStickerIdx >= 0) {
+        stickers.splice(selectedStickerIdx, 1);
+        selectedStickerIdx = stickers.length - 1;
+      }
+    });
+
+    clearStickersBtn.addEventListener('click', () => {
+      stickers = [];
+      selectedStickerIdx = -1;
+    });
+
+    // --- TÍNH NĂNG QUAY VIDEO TỪ CANVAS ---
+    function getSupportedMimeType() {
+      const candidates = [
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm',
+        'video/mp4'
+      ];
+      return candidates.find((type) => MediaRecorder.isTypeSupported(type)) || '';
+    }
+
+    recBtn.addEventListener('click', () => {
+      if (!isRecording) {
+        if (!canvas.captureStream) {
+          alert('Trình duyệt của bạn không hỗ trợ quay video từ canvas.');
+          return;
+        }
+        const stream = canvas.captureStream(24);
+        const mimeType = getSupportedMimeType();
+        recordedChunks = [];
+
+        try {
+          mediaRecorder = mimeType
+            ? new MediaRecorder(stream, { mimeType })
+            : new MediaRecorder(stream);
+        } catch (err) {
+          mediaRecorder = new MediaRecorder(stream);
+        }
+
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) {
+            recordedChunks.push(e.data);
+          }
+        };
+
+        mediaRecorder.onstop = () => {
+          const finalType = mediaRecorder.mimeType || 'video/webm';
+          const ext = finalType.includes('mp4') ? 'mp4' : 'webm';
+          const blob = new Blob(recordedChunks, { type: finalType });
+
+          if (lastVideoUrl) {
+            URL.revokeObjectURL(lastVideoUrl);
+          }
+          lastVideoUrl = URL.createObjectURL(blob);
+
+          previewPlayer.src = lastVideoUrl;
+          downloadVideoLink.href = lastVideoUrl;
+          downloadVideoLink.download = `ccd-clip-${Date.now()}.${ext}`;
+          videoInfo.textContent = `FILE: .${ext.toUpperCase()} (${(blob.size / 1024).toFixed(0)} KB)`;
+          videoBox.classList.add('visible');
+        };
+
+        mediaRecorder.start();
+        isRecording = true;
+        recStartTime = Date.now();
+        recBtn.textContent = '⏹ Dừng Quay';
+        recBtn.classList.add('recording');
+
+        recTimerInterval = setInterval(() => {
+          const sec = Math.floor((Date.now() - recStartTime) / 1000);
+          const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+          const ss = String(sec % 60).padStart(2, '0');
+          statusText.textContent = `● REC ${mm}:${ss}`;
+        }, 500);
+      } else {
+        isRecording = false;
+        clearInterval(recTimerInterval);
+        recBtn.textContent = '⏺ Quay Video';
+        recBtn.classList.remove('recording');
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+          mediaRecorder.stop();
+        }
+      }
+    });
+
+    // --- XUẤT FULL KHUNG ẢNH ---
+    function drawWin3DBorder(targetCtx, x, y, w, h, sunken = false) {
+      targetCtx.strokeStyle = sunken ? '#808080' : '#ffffff';
+      targetCtx.lineWidth = 2;
+      targetCtx.beginPath();
+      targetCtx.moveTo(x, y + h);
+      targetCtx.lineTo(x, y);
+      targetCtx.lineTo(x + w, y);
+      targetCtx.stroke();
+
+      targetCtx.strokeStyle = sunken ? '#ffffff' : '#404040';
+      targetCtx.beginPath();
+      targetCtx.moveTo(x + w, y);
+      targetCtx.lineTo(x + w, y + h);
+      targetCtx.lineTo(x, y + h);
+      targetCtx.stroke();
+    }
+
+    function drawGroupBox(targetCtx, x, y, w, h, label) {
+      targetCtx.strokeStyle = '#808080';
+      targetCtx.lineWidth = 1;
+      targetCtx.strokeRect(x, y + 6, w, h - 6);
+
+      targetCtx.fillStyle = '#d4d0c8';
+      targetCtx.fillRect(x + 8, y, 68, 13);
+
+      targetCtx.fillStyle = '#111111';
+      targetCtx.font = 'bold 12px "MS PGothic", monospace';
+      targetCtx.fillText(label, x + 11, y + 10);
+    }
+
+    function buildFullFramedExportDataUrl(heroPhoto) {
+      fullCtx.fillStyle = '#d4d0c8';
+      fullCtx.fillRect(0, 0, FULL_W, FULL_H);
+      drawWin3DBorder(fullCtx, 2, 2, FULL_W - 4, FULL_H - 4, false);
+
+      const titleGrad = fullCtx.createLinearGradient(6, 6, FULL_W - 6, 6);
+      titleGrad.addColorStop(0, '#0a246a');
+      titleGrad.addColorStop(1, '#a6caf0');
+      fullCtx.fillStyle = titleGrad;
+      fullCtx.fillRect(6, 6, FULL_W - 12, 22);
+
+      fullCtx.fillStyle = '#ffffff';
+      fullCtx.font = 'bold 12px "MS PGothic", monospace';
+      fullCtx.fillText('顔検出／照合 [CCD-CAM 2003]', 12, 21);
+
+      drawGroupBox(fullCtx, 14, 36, FULL_W - 28, 376, '撮影画像');
+      const camX = 26;
+      const camY = 56;
+      const camW = FULL_W - 52;
+      const camH = 342;
+
+      fullCtx.drawImage(heroPhoto.img, camX, camY, camW, camH);
+      drawWin3DBorder(fullCtx, camX - 2, camY - 2, camW + 4, camH + 4, true);
+
+      drawGroupBox(fullCtx, 14, 422, FULL_W - 28, 192, '照合結果');
+
+      const slotGap = 12;
+      const slotW = (FULL_W - 52 - slotGap * 2) / 3;
+      const slotH = 126;
+      const slotY = 466;
+      const defaultIds = ['00000009', '00000107', '00000241'];
+
+      for (let i = 0; i < 3; i++) {
+        const sx = 26 + i * (slotW + slotGap);
+        const slotPhoto = capturedPhotos[i] || null;
+        const displayId = slotPhoto ? slotPhoto.id : defaultIds[i];
+
+        fullCtx.fillStyle = '#000000';
+        fullCtx.font = '12px "MS PGothic", monospace';
+        fullCtx.fillText(`${i + 1}位：ID`, sx, slotY - 12);
+
+        fullCtx.fillStyle = '#ffffff';
+        fullCtx.fillRect(sx + slotW - 76, slotY - 23, 76, 15);
+        drawWin3DBorder(fullCtx, sx + slotW - 76, slotY - 23, 76, 15, true);
+
+        fullCtx.fillStyle = '#000000';
+        fullCtx.font = '11px "Courier New", monospace';
+        fullCtx.fillText(displayId, sx + slotW - 70, slotY - 12);
+
+        if (slotPhoto && slotPhoto.img) {
+          fullCtx.drawImage(slotPhoto.img, sx, slotY, slotW, slotH);
+        } else {
+          fullCtx.fillStyle = '#8f9691';
+          fullCtx.fillRect(sx, slotY, slotW, slotH);
+        }
+
+        if (i === 0) {
+          fullCtx.strokeStyle = '#a81c1c';
+          fullCtx.lineWidth = 3;
+          fullCtx.strokeRect(sx, slotY, slotW, slotH);
+        } else {
+          drawWin3DBorder(fullCtx, sx - 1, slotY - 1, slotW + 2, slotH + 2, true);
+        }
+      }
+
+      return fullExportCanvas.toDataURL('image/png');
+    }
+
+    function refreshGalleryUI() {
+      const defaultIds = ['00000009', '00000107', '00000241'];
+
+      for (let idx = 0; idx < 3; idx++) {
+        const photo = capturedPhotos[idx];
+        const slot = document.getElementById(`slot-${idx}`);
+        const idBox = document.getElementById(`id-${idx}`);
+        const dlLink = document.getElementById(`dl-${idx}`);
+
+        if (photo) {
+          idBox.textContent = photo.id;
+          slot.innerHTML = `<img src="${photo.url}" alt="Capture ${idx + 1}">`;
+          dlLink.style.visibility = 'visible';
+          dlLink.onclick = () => {
+            const fullUrl = buildFullFramedExportDataUrl(photo);
+            const a = document.createElement('a');
+            a.href = fullUrl;
+            a.download = `ccd-fullframe-${photo.id}.png`;
+            a.click();
+          };
+        } else {
+          idBox.textContent = defaultIds[idx];
+          slot.innerHTML = `<span class="placeholder-txt">NO DATA</span>`;
+          dlLink.style.visibility = 'hidden';
+          dlLink.onclick = null;
+        }
+      }
+    }
+
+    modeEverydayBtn.addEventListener('click', () => {
+      colorMode = 'everyday';
+      modeEverydayBtn.classList.add('active');
+      modeCcdBtn.classList.remove('active');
+    });
+
+    modeCcdBtn.addEventListener('click', () => {
+      colorMode = 'ccd';
+      modeCcdBtn.classList.add('active');
+      modeEverydayBtn.classList.remove('active');
+    });
+
+    toggleHudBtn.addEventListener('click', () => {
+      showHud = !showHud;
+      toggleHudBtn.classList.toggle('active', showHud);
+      toggleHudBtn.textContent = `HUD: ${showHud ? 'BẬT' : 'TẮT'}`;
+    });
+
+    flipCamBtn.addEventListener('click', () => {
+      facingMode = (facingMode === 'user') ? 'environment' : 'user';
+      smoothFaces = [];
+      lastKnownFace = null;
+      startCamera();
+    });
+
+    snapBtn.addEventListener('click', () => {
+      const prevSelected = selectedStickerIdx;
+      selectedStickerIdx = -1;
+      drawCameraScene(false);
+
+      const randomId = String(Math.floor(10000000 + Math.random() * 89999999));
+      const shotUrl = canvas.toDataURL('image/png');
+      const shotImg = new Image();
+      shotImg.src = shotUrl;
+
+      selectedStickerIdx = prevSelected;
+
+      capturedPhotos.unshift({
+        url: shotUrl,
+        img: shotImg,
+        id: randomId
+      });
+      if (capturedPhotos.length > 3) capturedPhotos.pop();
+
+      shotImg.onload = () => {
+        refreshGalleryUI();
+      };
+    });
+
+    startCamera().then(() => requestAnimationFrame(renderLoop));
+  </script>
+</body>
+</html>
