@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>顔検出／照合システム - Ver 1.2</title>
+  <title>顔検出／照合システム - Ver 1.02</title>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js" crossorigin="anonymous"></script>
   <style>
     :root {
@@ -164,6 +164,15 @@
       border-left: 2px solid var(--win-light);
       border-right: 2px solid var(--win-dark);
       border-bottom: 2px solid var(--win-dark);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .win-btn.primary {
+      background-color: #e6dfc8;
+      color: #0a246a;
     }
 
     .win-btn:active, .win-btn.active {
@@ -351,6 +360,7 @@
         <div class="toolbar">
           <div class="btn-group">
             <button class="win-btn" id="snap-btn">CHỤP</button>
+            <a href="./diary.html" class="win-btn primary" id="open-diary-link">TRANG NHẬT KÝ</a>
             <button class="win-btn" id="rec-btn">QUAY VIDEO</button>
             <button class="win-btn active" data-mode="everyday">MÀU: Đời Thường</button>
             <button class="win-btn" data-mode="ccd">MÀU: CCD Xanh</button>
@@ -452,6 +462,8 @@
   </div>
 
   <script>
+    const STORAGE_KEY_LATEST_PHOTO = 'ccd_latest_diary_photo';
+
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -653,10 +665,6 @@
           dg = dg * 0.98 + 15;
           db = db * 0.86 + 9;
 
-          if (dr > 205) dr = 205 + (dr - 205) * 0.4;
-          if (dg > 208) dg = 208 + (dg - 208) * 0.4;
-          if (db > 198) db = 198 + (db - 198) * 0.4;
-
           const grain = (Math.random() - 0.5) * 18;
           r = dr + grain;
           g = dg + grain;
@@ -673,9 +681,9 @@
           b += grain;
         }
 
-        d[i]     = clamp(r, 12, 244);
-        d[i + 1] = clamp(g, 12, 244);
-        d[i + 2] = clamp(b, 12, 240);
+        d[i]     = clamp(r, 12, 248);
+        d[i + 1] = clamp(g, 12, 248);
+        d[i + 2] = clamp(b, 12, 248);
       }
 
       ctx.putImageData(imgData, 0, 0);
@@ -1376,6 +1384,10 @@
       shotImg.src = shotUrl;
 
       selectedStickerIdx = prevSelected;
+
+      try {
+        localStorage.setItem(STORAGE_KEY_LATEST_PHOTO, shotUrl);
+      } catch (_) {}
 
       capturedPhotos.unshift({
         url: shotUrl,
