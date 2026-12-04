@@ -32,7 +32,7 @@
       user-select: none;
     }
 
-    input.win-input {
+    input.win-input, select.win-input {
       user-select: text;
       background: #ffffff;
       color: #000000;
@@ -43,6 +43,15 @@
       border-right: 2px solid var(--win-light);
       border-bottom: 2px solid var(--win-light);
       outline: none;
+    }
+
+    input[type="color"].win-color {
+      width: 24px;
+      height: 21px;
+      padding: 0;
+      border: 1px solid var(--win-dark);
+      background: var(--win-bg);
+      cursor: pointer;
     }
 
     .window {
@@ -400,12 +409,40 @@
 
           <div class="sticker-row">
             <span style="font-size:11px;font-weight:bold;">Ngày/Tháng/Năm:</span>
-            <input type="text" id="custom-date-input" class="win-input" style="width:130px;" placeholder="03年12月04日">
+            <input type="text" id="custom-date-input" class="win-input" style="width:124px;" placeholder="03年12月04日">
             <button class="win-btn" id="add-custom-date-btn" style="padding:3px 7px;font-size:11px;">+ Chèn Ngày</button>
 
             <span style="font-size:11px;font-weight:bold;margin-left:4px;">Chữ mới:</span>
-            <input type="text" id="custom-text-input" class="win-input" style="width:130px;" placeholder="Nhập sticker chữ...">
+            <input type="text" id="custom-text-input" class="win-input" style="width:124px;" placeholder="Nhập sticker chữ...">
             <button class="win-btn" id="add-custom-text-btn" style="padding:3px 7px;font-size:11px;">+ Thêm Chữ</button>
+          </div>
+
+          <div class="sticker-row">
+            <span style="font-size:11px;font-weight:bold;">Font:</span>
+            <select id="text-font-select" class="win-input" title="Font chữ">
+              <option value='"Courier New", monospace'>Máy đánh chữ</option>
+              <option value='Georgia, "Times New Roman", serif'>Báo / Cổ điển</option>
+              <option value='"Impact", "Arial Black", sans-serif'>Tiêu đề đậm</option>
+              <option value='"Comic Sans MS", "Chalkboard SE", cursive'>Viết tay mềm</option>
+              <option value='"MS PGothic", sans-serif'>Nhật ký gốc</option>
+            </select>
+
+            <span style="font-size:11px;font-weight:bold;">Kiểu:</span>
+            <select id="text-style-select" class="win-input" title="Kiểu chữ">
+              <option value="normal">Thường</option>
+              <option value="italic">Nghiêng</option>
+              <option value="bold">Đậm</option>
+              <option value="bold-italic">Đậm nghiêng</option>
+              <option value="badge">Nhãn giấy</option>
+            </select>
+
+            <span style="font-size:11px;font-weight:bold;">Màu chữ:</span>
+            <input type="color" id="text-color-input" class="win-color" value="#ffffff" title="Màu chữ">
+
+            <span style="font-size:11px;font-weight:bold;">Viền bo:</span>
+            <input type="color" id="text-outline-color" class="win-color" value="#14246b" title="Màu viền bo chữ">
+            <input type="range" id="text-outline-width" min="0" max="6" step="0.5" value="0" style="width:62px;" title="Độ dày viền bo chữ">
+            <span id="text-outline-val" style="font-size:11px;min-width:26px;">0px</span>
           </div>
 
           <div class="sticker-row">
@@ -507,6 +544,14 @@
     const addCustomDateBtn = document.getElementById('add-custom-date-btn');
     const customTextInput = document.getElementById('custom-text-input');
     const addCustomTextBtn = document.getElementById('add-custom-text-btn');
+
+    const textFontSelect = document.getElementById('text-font-select');
+    const textStyleSelect = document.getElementById('text-style-select');
+    const textColorInput = document.getElementById('text-color-input');
+    const textOutlineColor = document.getElementById('text-outline-color');
+    const textOutlineWidth = document.getElementById('text-outline-width');
+    const textOutlineVal = document.getElementById('text-outline-val');
+
     const editStickerInput = document.getElementById('edit-sticker-input');
     const applyEditBtn = document.getElementById('apply-edit-btn');
     const stickerSizeSlider = document.getElementById('sticker-size');
@@ -557,6 +602,11 @@
     blurCanvas.width = W;
     blurCanvas.height = H;
     const blurCtx = blurCanvas.getContext('2d');
+
+    const stripeCanvas = document.createElement('canvas');
+    stripeCanvas.width = W;
+    stripeCanvas.height = H;
+    const stripeCtx = stripeCanvas.getContext('2d');
 
     const FULL_W = 600;
     const FULL_H = 630;
@@ -679,16 +729,23 @@
       drawAllStickers(ctx, includeSelection);
     }
 
+    // Dải sọc ngang mềm, chìm nhẹ kiểu nhiễu ngang cảm biến cũ như ảnh mẫu[cite: 9, 10]
     function drawStripeOverlay() {
-      ctx.save();
-      for (let y = 0; y < H; y += 2) {
-        ctx.fillStyle = 'rgba(255, 252, 235, 0.025)';
-        ctx.fillRect(0, y, W, 1);
-        ctx.fillStyle = 'rgba(18, 22, 18, 0.022)';
-        ctx.fillRect(0, y + 1, W, 1);
+      stripeCtx.clearRect(0, 0, W, H);
+      for (let y = 0; y < H; y += 5) {
+        stripeCtx.fillStyle = 'rgba(218, 226, 198, 0.14)';
+        stripeCtx.fillRect(0, y, W, 1.5);
+        stripeCtx.fillStyle = 'rgba(38, 46, 36, 0.08)';
+        stripeCtx.fillRect(0, y + 2.5, W, 1);
       }
+
+      ctx.save();
+      ctx.filter = 'blur(0.75px)';
+      ctx.drawImage(stripeCanvas, 0, 0);
+      ctx.filter = 'none';
       ctx.restore();
     }
+
     let lastDetectTime = 0;
 
     async function renderLoop(timestamp) {
@@ -896,6 +953,14 @@
       });
     }
 
+    function getTextFontCss(st, sizePx) {
+      const style = st.style || 'normal';
+      const isBold = style === 'bold' || style === 'bold-italic' || style === 'badge';
+      const isItalic = style === 'italic' || style === 'bold-italic';
+      const fontFamily = st.fontFamily || '"Courier New", monospace';
+      return `${isItalic ? 'italic ' : ''}${isBold ? 'bold ' : ''}${sizePx}px ${fontFamily}`;
+    }
+
     function syncEditInputWithSelection() {
       const st = stickers[selectedStickerIdx];
       if (!st || st.type === 'image') {
@@ -904,31 +969,30 @@
       }
       editStickerInput.value = st.text || '';
       stickerSizeSlider.value = st.scale;
+      if (st.fontFamily) textFontSelect.value = st.fontFamily;
+      if (st.style) textStyleSelect.value = st.style;
+      if (st.color) textColorInput.value = st.color;
+      if (st.outlineColor) textOutlineColor.value = st.outlineColor;
+      textOutlineWidth.value = st.outlineWidth ?? 0;
+      textOutlineVal.textContent = `${st.outlineWidth ?? 0}px`;
     }
 
     function updateStickerMetrics(st) {
       if (st.type === 'image') return;
       ctx.save();
+      const baseSize = st.type === 'emoji' ? 34 : (st.type === 'stamp' ? 12 : 15);
+      ctx.font = getTextFontCss(st, baseSize);
+      const m = ctx.measureText(st.text || '');
+      const outlinePad = (st.outlineWidth || 0) * 2;
       if (st.type === 'emoji') {
-        ctx.font = '34px serif';
-        const m = ctx.measureText(st.text || '');
-        st.baseW = Math.max(36, m.width + 10);
-        st.baseH = 38;
+        st.baseW = Math.max(36, m.width + 10 + outlinePad);
+        st.baseH = 38 + outlinePad;
       } else if (st.type === 'stamp') {
-        ctx.font = 'bold 12px "Courier New", monospace';
-        const m = ctx.measureText(st.text || '');
-        st.baseW = Math.max(64, m.width + 18);
-        st.baseH = 22;
-      } else if (st.type === 'custom') {
-        ctx.font = 'bold 15px "Hiragino Sans", "Yu Gothic", Menlo, "Courier New", sans-serif';
-        const m = ctx.measureText(st.text || '');
-        st.baseW = Math.max(40, m.width + 16);
-        st.baseH = 26;
+        st.baseW = Math.max(64, m.width + 18 + outlinePad);
+        st.baseH = 22 + outlinePad;
       } else {
-        ctx.font = 'bold 13px "Hiragino Sans", "Yu Gothic", Menlo, "Courier New", sans-serif';
-        const m = ctx.measureText(st.text || '');
-        st.baseW = Math.max(70, m.width + 14);
-        st.baseH = 22;
+        st.baseW = Math.max(44, m.width + 16 + outlinePad);
+        st.baseH = 26 + outlinePad;
       }
       ctx.restore();
     }
@@ -943,7 +1007,12 @@
         y: y ?? H / 2 + (Math.random() - 0.5) * 30,
         scale: 1,
         baseW: 80,
-        baseH: 22
+        baseH: 22,
+        fontFamily: textFontSelect.value,
+        style: textStyleSelect.value,
+        color: textColorInput.value,
+        outlineColor: textOutlineColor.value,
+        outlineWidth: parseFloat(textOutlineWidth.value) || 0
       };
       updateStickerMetrics(st);
       stickers.push(st);
@@ -972,27 +1041,34 @@
           targetCtx.lineWidth = 1.5;
           targetCtx.strokeRect(left, top, w, h);
 
-          targetCtx.fillStyle = st.text.includes('REC') ? '#ff4d4d' : '#f2d95c';
-          targetCtx.font = `bold ${Math.round(12 * st.scale)}px "Courier New", monospace`;
+          targetCtx.fillStyle = st.color || (st.text.includes('REC') ? '#ff4d4d' : '#f2d95c');
+          targetCtx.font = getTextFontCss(st, Math.round(12 * st.scale));
           targetCtx.textAlign = 'center';
           targetCtx.textBaseline = 'middle';
           targetCtx.fillText(st.text, st.x, st.y);
-        } else if (st.type === 'custom') {
-          targetCtx.font = `bold ${Math.round(15 * st.scale)}px "Hiragino Sans", "Yu Gothic", Menlo, "Courier New", sans-serif`;
-          targetCtx.fillStyle = '#ffffff';
-          targetCtx.shadowColor = 'rgba(0, 0, 0, 0.75)';
-          targetCtx.shadowBlur = 3;
+        } else if (st.type === 'custom' || st.type === 'date') {
+          const px = Math.round(15 * st.scale);
+          targetCtx.font = getTextFontCss(st, px);
           targetCtx.textAlign = 'center';
           targetCtx.textBaseline = 'middle';
-          targetCtx.fillText(st.text, st.x, st.y);
-          targetCtx.shadowBlur = 0;
-        } else if (st.type === 'date') {
-          targetCtx.font = `bold ${Math.round(13 * st.scale)}px "Hiragino Sans", "Yu Gothic", Menlo, "Courier New", sans-serif`;
-          targetCtx.fillStyle = '#ffffff';
-          targetCtx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-          targetCtx.shadowBlur = 2;
-          targetCtx.textAlign = 'center';
-          targetCtx.textBaseline = 'middle';
+
+          if (st.style === 'badge') {
+            targetCtx.fillStyle = 'rgba(255, 251, 235, 0.9)';
+            targetCtx.fillRect(left, top, w, h);
+          }
+
+          const ow = (st.outlineWidth || 0) * st.scale;
+          if (ow > 0) {
+            targetCtx.lineJoin = 'round';
+            targetCtx.lineWidth = ow * 2;
+            targetCtx.strokeStyle = st.outlineColor || '#14246b';
+            targetCtx.strokeText(st.text, st.x, st.y);
+          } else {
+            targetCtx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+            targetCtx.shadowBlur = 2;
+          }
+
+          targetCtx.fillStyle = st.color || '#ffffff';
           targetCtx.fillText(st.text, st.x, st.y);
           targetCtx.shadowBlur = 0;
         } else if (st.type === 'image' && st.img) {
@@ -1010,6 +1086,28 @@
         targetCtx.restore();
       });
     }
+
+    function applyTextFormatToSelected() {
+      const ow = parseFloat(textOutlineWidth.value) || 0;
+      textOutlineVal.textContent = `${ow}px`;
+
+      if (selectedStickerIdx < 0 || !stickers[selectedStickerIdx]) return;
+      const st = stickers[selectedStickerIdx];
+      if (st.type === 'image' || st.type === 'emoji') return;
+
+      st.fontFamily = textFontSelect.value;
+      st.style = textStyleSelect.value;
+      st.color = textColorInput.value;
+      st.outlineColor = textOutlineColor.value;
+      st.outlineWidth = ow;
+      updateStickerMetrics(st);
+    }
+
+    textFontSelect.addEventListener('change', applyTextFormatToSelected);
+    textStyleSelect.addEventListener('change', applyTextFormatToSelected);
+    textColorInput.addEventListener('input', applyTextFormatToSelected);
+    textOutlineColor.addEventListener('input', applyTextFormatToSelected);
+    textOutlineWidth.addEventListener('input', applyTextFormatToSelected);
 
     stickerChips.forEach(chip => {
       chip.addEventListener('click', () => {
