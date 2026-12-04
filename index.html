@@ -917,6 +917,34 @@
       selectedStickerIdx = -1;
     });
 
+    async function shareOrOpenMedia(url, filename, mimeType) {
+      if (navigator.canShare && navigator.share) {
+        try {
+          const res = await fetch(url);
+          const blob = await res.blob();
+          const file = new File([blob], filename, { type: mimeType || blob.type });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file] });
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      const win = window.open('', '_blank');
+      if (win) {
+        if ((mimeType || '').startsWith('video/')) {
+          win.document.write(`<video src="${url}" controls autoplay playsinline style="max-width:100%;height:auto;display:block;margin:auto;background:#000;"></video>`);
+        } else {
+          win.document.write(`<img src="${url}" style="max-width:100%;height:auto;display:block;margin:auto;">`);
+        }
+        win.document.close();
+      } else {
+        window.location.href = url;
+      }
+    }
+
     function getSupportedMimeType() {
       const candidates = [
         'video/webm;codecs=vp9',
@@ -955,6 +983,7 @@
           const finalType = mediaRecorder.mimeType || 'video/webm';
           const ext = finalType.includes('mp4') ? 'mp4' : 'webm';
           const blob = new Blob(recordedChunks, { type: finalType });
+          const filename = `ccd-clip-${Date.now()}.${ext}`;
 
           if (lastVideoUrl) {
             URL.revokeObjectURL(lastVideoUrl);
@@ -963,7 +992,11 @@
 
           previewPlayer.src = lastVideoUrl;
           downloadVideoLink.href = lastVideoUrl;
-          downloadVideoLink.download = `ccd-clip-${Date.now()}.${ext}`;
+          downloadVideoLink.download = filename;
+          downloadVideoLink.onclick = (e) => {
+            e.preventDefault();
+            shareOrOpenMedia(lastVideoUrl, filename, finalType);
+          };
           videoInfo.textContent = `FILE: .${ext.toUpperCase()} (${(blob.size / 1024).toFixed(0)} KB)`;
           videoBox.classList.add('visible');
         };
@@ -983,7 +1016,7 @@
       } else {
         isRecording = false;
         clearInterval(recTimerInterval);
-        recBtn.textContent = 'Quay Video';
+        recBtn.textContent = 'QUAY VIDEO';
         recBtn.classList.remove('recording');
         if (mediaRecorder && mediaRecorder.state !== 'inactive') {
           mediaRecorder.stop();
@@ -1102,12 +1135,10 @@
           idBox.textContent = photo.id;
           slot.innerHTML = `<img src="${photo.url}" alt="Capture ${idx + 1}">`;
           dlLink.style.visibility = 'visible';
-          dlLink.onclick = () => {
+          dlLink.onclick = (e) => {
+            e.preventDefault();
             const fullUrl = buildFullFramedExportDataUrl(photo);
-            const a = document.createElement('a');
-            a.href = fullUrl;
-            a.download = `ccd-fullframe-${photo.id}.png`;
-            a.click();
+            shareOrOpenMedia(fullUrl, `ccd-fullframe-${photo.id}.png`, 'image/png');
           };
         } else {
           idBox.textContent = defaultIds[idx];
