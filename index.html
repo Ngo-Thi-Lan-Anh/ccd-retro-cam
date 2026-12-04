@@ -282,7 +282,6 @@
       cursor: pointer;
     }
 
-    /* Khung video vừa quay */
     .video-box {
       margin-top: 10px;
       padding: 8px;
@@ -338,8 +337,8 @@
 
         <div class="toolbar">
           <div class="btn-group">
-            <button class="win-btn" id="snap-btn">● 撮影 (CHỤP)</button>
-            <button class="win-btn" id="rec-btn">⏺ Quay Video</button>
+            <button class="win-btn" id="snap-btn">CHỤP</button>
+            <button class="win-btn" id="rec-btn">QUAY VIDEO</button>
             <button class="win-btn active" id="mode-everyday">Màu: Đời Thường</button>
             <button class="win-btn" id="mode-ccd">Màu: CCD Xanh</button>
             <button class="win-btn active" id="toggle-hud">HUD: BẬT</button>
@@ -352,13 +351,9 @@
           <div class="sticker-row">
             <span style="font-size:11px;font-weight:bold;">[Sticker]:</span>
             <button class="sticker-chip" data-type="stamp" data-text="REC ●">REC ●</button>
-            <button class="sticker-chip" data-type="date">Ngày tháng '03</button>
+            <button class="sticker-chip" data-type="date-en">DATE '03</button>
+            <button class="sticker-chip" data-type="date-jp">日付 '03</button>
             <button class="sticker-chip" data-type="stamp" data-text="WARN // ID">WARN // ID</button>
-            <button class="sticker-chip" data-type="emoji" data-text="🐞">🐞</button>
-            <button class="sticker-chip" data-type="emoji" data-text="📼">📼</button>
-            <button class="sticker-chip" data-type="emoji" data-text="👾">👾</button>
-            <button class="sticker-chip" data-type="emoji" data-text="✦">✦</button>
-            <button class="sticker-chip" data-type="emoji" data-text="💿">💿</button>
             <button class="win-btn" id="upload-sticker-btn" style="padding:3px 7px;">+ Ảnh từ máy</button>
             <input type="file" id="sticker-file-input" accept="image/*" style="display:none;">
           </div>
@@ -375,7 +370,6 @@
           </div>
         </div>
 
-        <!-- Khung xem lại và tải video vừa quay -->
         <div class="video-box" id="video-box">
           <video class="preview-player" id="preview-player" controls playsinline></video>
           <div class="video-actions">
@@ -455,7 +449,6 @@
     let currentStream = null;
     const capturedPhotos = [];
 
-    // Trạng thái quay video
     let mediaRecorder = null;
     let recordedChunks = [];
     let isRecording = false;
@@ -560,7 +553,6 @@
           lastDetectTime = timestamp;
           await faceDetection.send({ image: video });
         }
-        // Khi đang quay video thì ẩn khung nét đứt chọn sticker để video sạch
         drawCameraScene(!isRecording);
       }
       requestAnimationFrame(renderLoop);
@@ -718,6 +710,7 @@
         const top = st.y - h / 2;
 
         targetCtx.save();
+
         if (st.type === 'emoji') {
           targetCtx.font = `${Math.round(34 * st.scale)}px serif`;
           targetCtx.textAlign = 'center';
@@ -736,10 +729,10 @@
           targetCtx.textBaseline = 'middle';
           targetCtx.fillText(st.text, st.x, st.y);
         } else if (st.type === 'date') {
-          targetCtx.font = `bold ${Math.round(14 * st.scale)}px "Courier New", monospace`;
-          targetCtx.fillStyle = '#ff9838';
-          targetCtx.shadowColor = 'rgba(255, 90, 0, 0.9)';
-          targetCtx.shadowBlur = 4;
+          targetCtx.font = `bold ${Math.round(13 * st.scale)}px "Hiragino Sans", "Yu Gothic", Menlo, "Courier New", sans-serif`;
+          targetCtx.fillStyle = '#ffffff';
+          targetCtx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+          targetCtx.shadowBlur = 2;
           targetCtx.textAlign = 'center';
           targetCtx.textBaseline = 'middle';
           targetCtx.fillText(st.text, st.x, st.y);
@@ -755,6 +748,7 @@
           targetCtx.strokeRect(left - 3, top - 3, w + 6, h + 6);
           targetCtx.setLineDash([]);
         }
+
         targetCtx.restore();
       });
     }
@@ -762,6 +756,7 @@
     stickerChips.forEach(chip => {
       chip.addEventListener('click', () => {
         const type = chip.dataset.type;
+
         if (type === 'emoji') {
           stickers.push({
             type: 'emoji',
@@ -782,20 +777,35 @@
             baseW: 84,
             baseH: 22
           });
-        } else if (type === 'date') {
+        } else if (type === 'date-en') {
+          const now = new Date();
+          const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+          const mmm = months[now.getMonth()];
+          const dd = String(now.getDate()).padStart(2, '0');
+          stickers.push({
+            type: 'date',
+            text: `${mmm} ${dd} '03`,
+            x: W - 68,
+            y: H - 20,
+            scale: 1,
+            baseW: 110,
+            baseH: 22
+          });
+        } else if (type === 'date-jp') {
           const now = new Date();
           const mm = String(now.getMonth() + 1).padStart(2, '0');
           const dd = String(now.getDate()).padStart(2, '0');
           stickers.push({
             type: 'date',
-            text: `'03 ${mm} ${dd}`,
-            x: W - 62,
+            text: `03年${mm}月${dd}日`,
+            x: W - 72,
             y: H - 20,
             scale: 1,
-            baseW: 88,
-            baseH: 20
+            baseW: 118,
+            baseH: 22
           });
         }
+
         selectedStickerIdx = stickers.length - 1;
         stickerSizeSlider.value = 1;
       });
@@ -907,7 +917,6 @@
       selectedStickerIdx = -1;
     });
 
-    // --- TÍNH NĂNG QUAY VIDEO TỪ CANVAS ---
     function getSupportedMimeType() {
       const candidates = [
         'video/webm;codecs=vp9',
@@ -962,7 +971,7 @@
         mediaRecorder.start();
         isRecording = true;
         recStartTime = Date.now();
-        recBtn.textContent = '⏹ Dừng Quay';
+        recBtn.textContent = 'DỪNG QUAY';
         recBtn.classList.add('recording');
 
         recTimerInterval = setInterval(() => {
@@ -974,7 +983,7 @@
       } else {
         isRecording = false;
         clearInterval(recTimerInterval);
-        recBtn.textContent = '⏺ Quay Video';
+        recBtn.textContent = 'Quay Video';
         recBtn.classList.remove('recording');
         if (mediaRecorder && mediaRecorder.state !== 'inactive') {
           mediaRecorder.stop();
@@ -982,7 +991,6 @@
       }
     });
 
-    // --- XUẤT FULL KHUNG ẢNH ---
     function drawWin3DBorder(targetCtx, x, y, w, h, sunken = false) {
       targetCtx.strokeStyle = sunken ? '#808080' : '#ffffff';
       targetCtx.lineWidth = 2;
