@@ -20,7 +20,6 @@
       margin: 0;
       padding: 0;
       font-family: "MS PGothic", "Courier New", monospace;
-      user-select: none;
     }
 
     body {
@@ -30,6 +29,20 @@
       align-items: center;
       min-height: 100vh;
       padding: 14px;
+      user-select: none;
+    }
+
+    input.win-input {
+      user-select: text;
+      background: #ffffff;
+      color: #000000;
+      font-size: 12px;
+      padding: 3px 6px;
+      border-top: 2px solid var(--win-shadow);
+      border-left: 2px solid var(--win-shadow);
+      border-right: 2px solid var(--win-light);
+      border-bottom: 2px solid var(--win-light);
+      outline: none;
     }
 
     .window {
@@ -339,10 +352,13 @@
           <div class="btn-group">
             <button class="win-btn" id="snap-btn">CHỤP</button>
             <button class="win-btn" id="rec-btn">QUAY VIDEO</button>
-            <button class="win-btn active" id="mode-everyday">Màu: Đời Thường</button>
-            <button class="win-btn" id="mode-ccd">Màu: CCD Xanh</button>
+            <button class="win-btn active" data-mode="everyday">MÀU: Đời Thường</button>
+            <button class="win-btn" data-mode="ccd">MÀU: CCD Xanh</button>
+            <button class="win-btn" data-mode="vivid">MÀU: Rực Rỡ</button>
+            <button class="win-btn" data-mode="dreamy">MÀU: Mờ Ảo</button>
+            <button class="win-btn" data-mode="bluecast">MÀU: Ám Xanh Dương</button>
             <button class="win-btn active" id="toggle-hud">HUD: BẬT</button>
-            <button class="win-btn" id="flip-cam">⇄ Đổi Cam</button>
+            <button class="win-btn" id="flip-cam">⇄ ĐỔI CAM</button>
           </div>
           <span class="status-text" id="status">TRACKING: INIT...</span>
         </div>
@@ -356,6 +372,22 @@
             <button class="sticker-chip" data-type="stamp" data-text="WARN // ID">WARN // ID</button>
             <button class="win-btn" id="upload-sticker-btn" style="padding:3px 7px;">+ Ảnh từ máy</button>
             <input type="file" id="sticker-file-input" accept="image/*" style="display:none;">
+          </div>
+
+          <div class="sticker-row">
+            <span style="font-size:11px;font-weight:bold;">Ngày/Tháng/Năm:</span>
+            <input type="text" id="custom-date-input" class="win-input" style="width:130px;" placeholder="03年12月04日">
+            <button class="win-btn" id="add-custom-date-btn" style="padding:3px 7px;font-size:11px;">+ Chèn Ngày</button>
+
+            <span style="font-size:11px;font-weight:bold;margin-left:4px;">Chữ mới:</span>
+            <input type="text" id="custom-text-input" class="win-input" style="width:130px;" placeholder="Nhập sticker chữ...">
+            <button class="win-btn" id="add-custom-text-btn" style="padding:3px 7px;font-size:11px;">+ Thêm Chữ</button>
+          </div>
+
+          <div class="sticker-row">
+            <span style="font-size:11px;font-weight:bold;">Sửa sticker chọn:</span>
+            <input type="text" id="edit-sticker-input" class="win-input" style="flex:1;min-width:150px;" placeholder="Chọn sticker trên ảnh để sửa chữ/ngày...">
+            <button class="win-btn" id="apply-edit-btn" style="padding:3px 7px;font-size:11px;">Cập nhật</button>
           </div>
 
           <div class="sticker-row" style="justify-content: space-between;">
@@ -425,8 +457,7 @@
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const snapBtn = document.getElementById('snap-btn');
     const recBtn = document.getElementById('rec-btn');
-    const modeEverydayBtn = document.getElementById('mode-everyday');
-    const modeCcdBtn = document.getElementById('mode-ccd');
+    const modeButtons = document.querySelectorAll('[data-mode]');
     const toggleHudBtn = document.getElementById('toggle-hud');
     const flipCamBtn = document.getElementById('flip-cam');
     const statusText = document.getElementById('status');
@@ -439,9 +470,24 @@
     const stickerChips = document.querySelectorAll('.sticker-chip');
     const uploadStickerBtn = document.getElementById('upload-sticker-btn');
     const stickerFileInput = document.getElementById('sticker-file-input');
+    const customDateInput = document.getElementById('custom-date-input');
+    const addCustomDateBtn = document.getElementById('add-custom-date-btn');
+    const customTextInput = document.getElementById('custom-text-input');
+    const addCustomTextBtn = document.getElementById('add-custom-text-btn');
+    const editStickerInput = document.getElementById('edit-sticker-input');
+    const applyEditBtn = document.getElementById('apply-edit-btn');
     const stickerSizeSlider = document.getElementById('sticker-size');
     const delStickerBtn = document.getElementById('del-sticker-btn');
     const clearStickersBtn = document.getElementById('clear-stickers-btn');
+
+    function getDefaultJpDateString() {
+      const now = new Date();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      return `03年${mm}月${dd}日`;
+    }
+
+    customDateInput.value = getDefaultJpDateString();
 
     let showHud = true;
     let colorMode = 'everyday';
@@ -533,11 +579,6 @@
 
       applyRetroColorFilter();
 
-      ctx.fillStyle = 'rgba(15, 25, 18, 0.06)';
-      for (let y = 0; y < H; y += 3) {
-        ctx.fillRect(0, y, W, 1);
-      }
-
       if (showHud) {
         updateAndDrawRealTracking();
       }
@@ -561,42 +602,81 @@
     function applyRetroColorFilter() {
       const imgData = ctx.getImageData(0, 0, W, H);
       const d = imgData.data;
+      const clamp = (v, min = 12, max = 250) => Math.min(max, Math.max(min, v));
 
       for (let i = 0; i < d.length; i += 4) {
         let r = d[i];
         let g = d[i + 1];
         let b = d[i + 2];
+        const luma = 0.299 * r + 0.587 * g + 0.114 * b;
 
         if (colorMode === 'everyday') {
-          const luma = 0.299 * r + 0.587 * g + 0.114 * b;
           r = r * 0.84 + luma * 0.16;
           g = g * 0.84 + luma * 0.16;
           b = b * 0.84 + luma * 0.16;
 
           const grain = (Math.random() - 0.5) * 10;
-
           r = r * 1.03 + 12 + grain;
           g = g * 1.00 + 11 + grain;
           b = b * 0.88 + 8 + grain;
-        } else {
-          const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+        } else if (colorMode === 'ccd') {
           r = r * 0.65 + luma * 0.35;
           g = g * 0.65 + luma * 0.35;
           b = b * 0.65 + luma * 0.35;
 
           const grain = (Math.random() - 0.5) * 14;
-
           r = r * 0.88 + 20 + grain;
           g = g * 0.96 + 26 + grain;
           b = b * 0.80 + 18 + grain;
+        } else if (colorMode === 'vivid') {
+          const sat = 1.42;
+          const contrast = 1.12;
+          r = (luma + (r - luma) * sat - 128) * contrast + 128 + 6;
+          g = (luma + (g - luma) * sat - 128) * contrast + 128 + 8;
+          b = (luma + (b - luma) * sat - 128) * contrast + 128 + 4;
+          const grain = (Math.random() - 0.5) * 7;
+          r += grain;
+          g += grain;
+          b += grain;
+        } else if (colorMode === 'dreamy') {
+          const lifted = r * 0.72 + luma * 0.28;
+          const lg = g * 0.72 + luma * 0.28;
+          const lb = b * 0.72 + luma * 0.28;
+
+          const haze = Math.max(0, 1 - luma / 230) * 28;
+          r = lifted * 0.88 + 24 + haze * 0.9;
+          g = lg * 0.90 + 26 + haze;
+          b = lb * 0.86 + 22 + haze * 0.95;
+
+          const grain = (Math.random() - 0.5) * 12;
+          r += grain;
+          g += grain;
+          b += grain;
+        } else if (colorMode === 'bluecast') {
+          const blueLift = (255 - luma) * 0.14;
+          r = r * 0.74 + luma * 0.12 - 6;
+          g = g * 0.88 + luma * 0.12 + 6;
+          b = b * 1.18 + luma * 0.16 + 26 + blueLift;
+
+          const grain = (Math.random() - 0.5) * 13;
+          r += grain;
+          g += grain;
+          b += grain;
         }
 
-        d[i]     = Math.min(248, Math.max(16, r));
-        d[i + 1] = Math.min(248, Math.max(16, g));
-        d[i + 2] = Math.min(242, Math.max(14, b));
+        d[i]     = clamp(r, 14, 248);
+        d[i + 1] = clamp(g, 14, 248);
+        d[i + 2] = clamp(b, 14, 246);
       }
 
       ctx.putImageData(imgData, 0, 0);
+
+      if (colorMode === 'dreamy') {
+        ctx.save();
+        ctx.fillStyle = 'rgba(235, 244, 238, 0.14)';
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
     }
 
     function drawFaceHudBoxToCtx(targetCtx, f) {
@@ -702,6 +782,61 @@
       });
     }
 
+    function syncEditInputWithSelection() {
+      const st = stickers[selectedStickerIdx];
+      if (!st || st.type === 'image') {
+        editStickerInput.value = '';
+        return;
+      }
+      editStickerInput.value = st.text || '';
+      stickerSizeSlider.value = st.scale;
+    }
+
+    function updateStickerMetrics(st) {
+      if (st.type === 'image') return;
+      ctx.save();
+      if (st.type === 'emoji') {
+        ctx.font = '34px serif';
+        const m = ctx.measureText(st.text || '');
+        st.baseW = Math.max(36, m.width + 10);
+        st.baseH = 38;
+      } else if (st.type === 'stamp') {
+        ctx.font = 'bold 12px "Courier New", monospace';
+        const m = ctx.measureText(st.text || '');
+        st.baseW = Math.max(64, m.width + 18);
+        st.baseH = 22;
+      } else if (st.type === 'custom') {
+        ctx.font = 'bold 15px "Hiragino Sans", "Yu Gothic", Menlo, "Courier New", sans-serif';
+        const m = ctx.measureText(st.text || '');
+        st.baseW = Math.max(40, m.width + 16);
+        st.baseH = 26;
+      } else {
+        ctx.font = 'bold 13px "Hiragino Sans", "Yu Gothic", Menlo, "Courier New", sans-serif';
+        const m = ctx.measureText(st.text || '');
+        st.baseW = Math.max(70, m.width + 14);
+        st.baseH = 22;
+      }
+      ctx.restore();
+    }
+
+    function addTextSticker({ type, text, x, y }) {
+      const cleanText = String(text || '').trim();
+      if (!cleanText) return;
+      const st = {
+        type,
+        text: cleanText,
+        x: x ?? W / 2 + (Math.random() - 0.5) * 30,
+        y: y ?? H / 2 + (Math.random() - 0.5) * 30,
+        scale: 1,
+        baseW: 80,
+        baseH: 22
+      };
+      updateStickerMetrics(st);
+      stickers.push(st);
+      selectedStickerIdx = stickers.length - 1;
+      syncEditInputWithSelection();
+    }
+
     function drawAllStickers(targetCtx, showSelection) {
       stickers.forEach((st, idx) => {
         const w = st.baseW * st.scale;
@@ -728,6 +863,15 @@
           targetCtx.textAlign = 'center';
           targetCtx.textBaseline = 'middle';
           targetCtx.fillText(st.text, st.x, st.y);
+        } else if (st.type === 'custom') {
+          targetCtx.font = `bold ${Math.round(15 * st.scale)}px "Hiragino Sans", "Yu Gothic", Menlo, "Courier New", sans-serif`;
+          targetCtx.fillStyle = '#ffffff';
+          targetCtx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+          targetCtx.shadowBlur = 3;
+          targetCtx.textAlign = 'center';
+          targetCtx.textBaseline = 'middle';
+          targetCtx.fillText(st.text, st.x, st.y);
+          targetCtx.shadowBlur = 0;
         } else if (st.type === 'date') {
           targetCtx.font = `bold ${Math.round(13 * st.scale)}px "Hiragino Sans", "Yu Gothic", Menlo, "Courier New", sans-serif`;
           targetCtx.fillStyle = '#ffffff';
@@ -758,57 +902,86 @@
         const type = chip.dataset.type;
 
         if (type === 'emoji') {
-          stickers.push({
-            type: 'emoji',
-            text: chip.dataset.text,
-            x: W / 2 + (Math.random() - 0.5) * 40,
-            y: H / 2 + (Math.random() - 0.5) * 40,
-            scale: 1,
-            baseW: 36,
-            baseH: 36
-          });
+          addTextSticker({ type: 'emoji', text: chip.dataset.text });
         } else if (type === 'stamp') {
-          stickers.push({
-            type: 'stamp',
-            text: chip.dataset.text,
-            x: 65,
-            y: 28,
-            scale: 1,
-            baseW: 84,
-            baseH: 22
-          });
+          addTextSticker({ type: 'stamp', text: chip.dataset.text, x: 65, y: 28 });
         } else if (type === 'date-en') {
           const now = new Date();
           const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
           const mmm = months[now.getMonth()];
           const dd = String(now.getDate()).padStart(2, '0');
-          stickers.push({
-            type: 'date',
-            text: `${mmm} ${dd} '03`,
-            x: W - 68,
-            y: H - 20,
-            scale: 1,
-            baseW: 110,
-            baseH: 22
-          });
+          const text = `${mmm} ${dd} '03`;
+          customDateInput.value = text;
+          addTextSticker({ type: 'date', text, x: W - 68, y: H - 20 });
         } else if (type === 'date-jp') {
-          const now = new Date();
-          const mm = String(now.getMonth() + 1).padStart(2, '0');
-          const dd = String(now.getDate()).padStart(2, '0');
-          stickers.push({
-            type: 'date',
-            text: `03年${mm}月${dd}日`,
-            x: W - 72,
-            y: H - 20,
-            scale: 1,
-            baseW: 118,
-            baseH: 22
-          });
+          const text = getDefaultJpDateString();
+          customDateInput.value = text;
+          addTextSticker({ type: 'date', text, x: W - 72, y: H - 20 });
         }
-
-        selectedStickerIdx = stickers.length - 1;
-        stickerSizeSlider.value = 1;
       });
+    });
+
+    addCustomDateBtn.addEventListener('click', () => {
+      addTextSticker({
+        type: 'date',
+        text: customDateInput.value,
+        x: W - 72,
+        y: H - 20
+      });
+    });
+
+    customDateInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addCustomDateBtn.click();
+      }
+    });
+
+    addCustomTextBtn.addEventListener('click', () => {
+      addTextSticker({
+        type: 'custom',
+        text: customTextInput.value,
+        x: W / 2,
+        y: H / 2
+      });
+      customTextInput.value = '';
+    });
+
+    customTextInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addCustomTextBtn.click();
+      }
+    });
+
+    function commitStickerEdit() {
+      if (selectedStickerIdx < 0 || !stickers[selectedStickerIdx]) return;
+      const st = stickers[selectedStickerIdx];
+      if (st.type === 'image') return;
+      const nextText = editStickerInput.value.trim();
+      if (!nextText) return;
+      st.text = nextText;
+      updateStickerMetrics(st);
+    }
+
+    applyEditBtn.addEventListener('click', commitStickerEdit);
+
+    editStickerInput.addEventListener('input', () => {
+      if (selectedStickerIdx >= 0 && stickers[selectedStickerIdx] && stickers[selectedStickerIdx].type !== 'image') {
+        const st = stickers[selectedStickerIdx];
+        const nextText = editStickerInput.value;
+        if (nextText.trim()) {
+          st.text = nextText;
+          updateStickerMetrics(st);
+        }
+      }
+    });
+
+    editStickerInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitStickerEdit();
+      }
     });
 
     uploadStickerBtn.addEventListener('click', () => stickerFileInput.click());
@@ -835,7 +1008,7 @@
             baseH
           });
           selectedStickerIdx = stickers.length - 1;
-          stickerSizeSlider.value = 1;
+          syncEditInputWithSelection();
         };
         img.src = ev.target.result;
       };
@@ -861,7 +1034,7 @@
         const halfH = (st.baseH * st.scale) / 2 + 6;
         if (Math.abs(pos.x - st.x) <= halfW && Math.abs(pos.y - st.y) <= halfH) {
           selectedStickerIdx = i;
-          stickerSizeSlider.value = st.scale;
+          syncEditInputWithSelection();
           isDraggingSticker = true;
           dragOffsetX = pos.x - st.x;
           dragOffsetY = pos.y - st.y;
@@ -869,6 +1042,7 @@
         }
       }
       selectedStickerIdx = -1;
+      syncEditInputWithSelection();
     }
 
     function handlePointerMove(e) {
@@ -909,12 +1083,14 @@
       if (selectedStickerIdx >= 0) {
         stickers.splice(selectedStickerIdx, 1);
         selectedStickerIdx = stickers.length - 1;
+        syncEditInputWithSelection();
       }
     });
 
     clearStickersBtn.addEventListener('click', () => {
       stickers = [];
       selectedStickerIdx = -1;
+      syncEditInputWithSelection();
     });
 
     async function shareOrOpenMedia(url, filename, mimeType) {
@@ -1149,16 +1325,11 @@
       }
     }
 
-    modeEverydayBtn.addEventListener('click', () => {
-      colorMode = 'everyday';
-      modeEverydayBtn.classList.add('active');
-      modeCcdBtn.classList.remove('active');
-    });
-
-    modeCcdBtn.addEventListener('click', () => {
-      colorMode = 'ccd';
-      modeCcdBtn.classList.add('active');
-      modeEverydayBtn.classList.remove('active');
+    modeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        colorMode = btn.dataset.mode;
+        modeButtons.forEach((b) => b.classList.toggle('active', b === btn));
+      });
     });
 
     toggleHudBtn.addEventListener('click', () => {
