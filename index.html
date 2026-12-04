@@ -355,7 +355,7 @@
             <button class="win-btn active" data-mode="everyday">MÀU: Đời Thường</button>
             <button class="win-btn" data-mode="ccd">MÀU: CCD Xanh</button>
             <button class="win-btn" data-mode="vivid">MÀU: Rực Rỡ</button>
-            <button class="win-btn" data-mode="dreamy">MÀU: Mờ Ảo</button>
+            <button class="win-btn" data-mode="dreamy">MÀU: Liminal / Grunge</button>
             <button class="win-btn" data-mode="bluecast">MÀU: Ám Xanh Dương</button>
             <button class="win-btn active" id="toggle-hud">HUD: BẬT</button>
             <button class="win-btn" id="flip-cam">⇄ ĐỔI CAM</button>
@@ -517,6 +517,11 @@
     canvas.width = W;
     canvas.height = H;
 
+    const blurCanvas = document.createElement('canvas');
+    blurCanvas.width = W;
+    blurCanvas.height = H;
+    const blurCtx = blurCanvas.getContext('2d');
+
     const FULL_W = 600;
     const FULL_H = 630;
     const fullExportCanvas = document.createElement('canvas');
@@ -602,7 +607,7 @@
     function applyRetroColorFilter() {
       const imgData = ctx.getImageData(0, 0, W, H);
       const d = imgData.data;
-      const clamp = (v, min = 12, max = 250) => Math.min(max, Math.max(min, v));
+      const clamp = (v, min = 10, max = 248) => Math.min(max, Math.max(min, v));
 
       for (let i = 0; i < d.length; i += 4) {
         let r = d[i];
@@ -639,19 +644,23 @@
           g += grain;
           b += grain;
         } else if (colorMode === 'dreamy') {
-          const lifted = r * 0.72 + luma * 0.28;
-          const lg = g * 0.72 + luma * 0.28;
-          const lb = b * 0.72 + luma * 0.28;
+          const sat = 1.24;
+          let dr = luma + (r - luma) * sat;
+          let dg = luma + (g - luma) * sat;
+          let db = luma + (b - luma) * sat;
 
-          const haze = Math.max(0, 1 - luma / 230) * 28;
-          r = lifted * 0.88 + 24 + haze * 0.9;
-          g = lg * 0.90 + 26 + haze;
-          b = lb * 0.86 + 22 + haze * 0.95;
+          dr = dr * 0.92 + 12;
+          dg = dg * 0.98 + 15;
+          db = db * 0.86 + 9;
 
-          const grain = (Math.random() - 0.5) * 12;
-          r += grain;
-          g += grain;
-          b += grain;
+          if (dr > 205) dr = 205 + (dr - 205) * 0.4;
+          if (dg > 208) dg = 208 + (dg - 208) * 0.4;
+          if (db > 198) db = 198 + (db - 198) * 0.4;
+
+          const grain = (Math.random() - 0.5) * 18;
+          r = dr + grain;
+          g = dg + grain;
+          b = db + grain;
         } else if (colorMode === 'bluecast') {
           const blueLift = (255 - luma) * 0.14;
           r = r * 0.74 + luma * 0.12 - 6;
@@ -664,16 +673,27 @@
           b += grain;
         }
 
-        d[i]     = clamp(r, 14, 248);
-        d[i + 1] = clamp(g, 14, 248);
-        d[i + 2] = clamp(b, 14, 246);
+        d[i]     = clamp(r, 12, 244);
+        d[i + 1] = clamp(g, 12, 244);
+        d[i + 2] = clamp(b, 12, 240);
       }
 
       ctx.putImageData(imgData, 0, 0);
 
       if (colorMode === 'dreamy') {
+        blurCtx.clearRect(0, 0, W, H);
+        blurCtx.filter = 'blur(2px)';
+        blurCtx.drawImage(canvas, 0, 0);
+        blurCtx.filter = 'none';
+
         ctx.save();
-        ctx.fillStyle = 'rgba(235, 244, 238, 0.14)';
+        ctx.globalAlpha = 0.32;
+        ctx.drawImage(blurCanvas, 0, 0);
+
+        const grad = ctx.createRadialGradient(W / 2, H / 2, W * 0.24, W / 2, H / 2, W * 0.68);
+        grad.addColorStop(0, 'rgba(20, 24, 20, 0)');
+        grad.addColorStop(1, 'rgba(16, 20, 17, 0.30)');
+        ctx.fillStyle = grad;
         ctx.fillRect(0, 0, W, H);
         ctx.restore();
       }
