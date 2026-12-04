@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>日記ページ // SCRAPBOOK - CCD-CAM 2003</title>
+  <script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
+  <style>
+    :root {
+      --win-bg: #d4d0c8;
+      --win-light: #ffffff;
+      --win-shadow: #808080;
+      --win-dark: #404040;
+      --win-blue: #0a246a;
+      --win-blue-grad: #a6caf0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "MS PGothic", "Courier New", monospace;
+    }
+
+    body {
+      background-color: #2b3330;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding: 14px;
+      user-select: none;
+    }
+
+    input.win-input, select.win-input {
+      user-select: text;
+      background: #ffffff;
+      color: #000000;
+      font-size: 12px;
+      padding: 3px 6px;
+      border-top: 2px solid var(--win-shadow);
+      border-left: 2px solid var(--win-shadow);
+      border-right: 2px solid var(--win-light);
+      border-bottom: 2px solid var(--win-light);
+      outline: none;
+    }
+
+    input[type="color"].win-color {
+      width: 26px;
+      height: 22px;
+      padding: 0;
+      border: 1px solid var(--win-dark);
+      background: var(--win-bg);
+      cursor: pointer;
+    }
+
+    .window {
+      width: 100%;
+      max-width: 780px;
+      background-color: var(--win-bg);
+      border-top: 2px solid var(--win-light);
+      border-left: 2px solid var(--win-light);
+      border-right: 2px solid var(--win-dark);
+      border-bottom: 2px solid var(--win-dark);
+      box-shadow: 4px 4px 15px rgba(0, 0, 0, 0.65);
+      padding: 3px;
+    }
+
+    .title-bar {
+      background: linear-gradient(90deg, var(--win-blue), var(--win-blue-grad));
+      color: #fff;
+      font-weight: bold;
+      font-size: 13px;
+      padding: 4px 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      letter-spacing: 0.5px;
+    }
+
+    .title-buttons {
+      display: flex;
+      gap: 2px;
+    }
+
+    .title-btn {
+      width: 16px;
+      height: 14px;
+      background: var(--win-bg);
+      color: #000;
+      font-size: 10px;
+      line-height: 12px;
+      text-align: center;
+      border-top: 1px solid var(--win-light);
+      border-left: 1px solid var(--win-light);
+      border-right: 1px solid var(--win-dark);
+      border-bottom: 1px solid var(--win-dark);
+      font-weight: bold;
+    }
+
+    .content {
+      padding: 10px;
+    }
+
+    .group-box {
+      position: relative;
+      border: 1px solid var(--win-shadow);
+      box-shadow: inset 1px 1px 0 var(--win-light), 1px 1px 0 var(--win-light);
+      padding: 14px 10px 10px 10px;
+    }
+
+    .group-title {
+      position: absolute;
+      top: -8px;
+      left: 8px;
+      background-color: var(--win-bg);
+      padding: 0 4px;
+      font-size: 12px;
+      color: #111;
+      font-weight: bold;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .win-btn {
+      background-color: var(--win-bg);
+      color: #000;
+      font-size: 12px;
+      font-weight: bold;
+      padding: 4px 8px;
+      cursor: pointer;
+      border-top: 2px solid var(--win-light);
+      border-left: 2px solid var(--win-light);
+      border-right: 2px solid var(--win-dark);
+      border-bottom: 2px solid var(--win-dark);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .win-btn.primary {
+      background-color: #e6dfc8;
+      color: #0a246a;
+    }
+
+    .win-btn:active {
+      border-top: 2px solid var(--win-dark);
+      border-left: 2px solid var(--win-dark);
+      border-right: 2px solid var(--win-light);
+      border-bottom: 2px solid var(--win-light);
+      background-color: #c6c2b8;
+    }
+
+    .diary-stage-wrap {
+      width: 100%;
+      max-height: 620px;
+      aspect-ratio: 4 / 5;
+      margin: 0 auto;
+      background: #444;
+      border-top: 2px solid var(--win-shadow);
+      border-left: 2px solid var(--win-shadow);
+      border-right: 2px solid var(--win-light);
+      border-bottom: 2px solid var(--win-light);
+      overflow: hidden;
+      position: relative;
+      transition: aspect-ratio 0.18s ease;
+    }
+
+    #diary-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #diary-canvas:active {
+      cursor: grabbing;
+    }
+
+    .sticker-bar {
+      margin-top: 8px;
+      padding: 6px;
+      background: #c8c4bc;
+      border-top: 1px solid var(--win-shadow);
+      border-left: 1px solid var(--win-shadow);
+      border-right: 1px solid var(--win-light);
+      border-bottom: 1px solid var(--win-light);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .sticker-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .sticker-chip {
+      background: #e4e0d8;
+      border-top: 1px solid var(--win-light);
+      border-left: 1px solid var(--win-light);
+      border-right: 1px solid var(--win-dark);
+      border-bottom: 1px solid var(--win-dark);
+      padding: 3px 7px;
+      font-size: 11px;
+      cursor: pointer;
+      color: #111;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .sticker-chip.active {
+      border-top: 1px solid var(--win-dark);
+      border-left: 1px solid var(--win-dark);
+      border-right: 1px solid var(--win-light);
+      border-bottom: 1px solid var(--win-light);
+      background: #b8b3a8;
+      font-weight: bold;
+    }
+
+    .cutout-alpha-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      max-height: 76px;
+      overflow-y: auto;
+      padding: 4px;
+      background: #dedad2;
+      border: 1px solid var(--win-shadow);
+    }
+
+    .alpha-tile {
+      width: 24px;
+      height: 24px;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border: none;
+      box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+    }
+
+    .sel-badge {
+      font-size: 11px;
+      font-weight: bold;
+      color: #0a246a;
+      background: #e9e5dc;
+      padding: 2px 6px;
+      border: 1px solid var(--win-shadow);
+    }
+
+    .size-readout {
+      font-size: 11px;
+      color: #222;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div class="window">
+    <div class="title-bar">
+      <span>日記ページ // SCRAPBOOK [CCD-CAM 2003]</span>
+      <div class="title-buttons">
+        <div class="title-btn">_</div>
+        <div class="title-btn">□</div>
+        <div class="title-btn">×</div>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="group-box">
+        <span class="group-title">日記ページ // SCRAPBOOK</span>
+
+        <div class="toolbar">
+          <div class="btn-group">
+            <a href="./index.html" class="win-btn">⬅ Quay lại Cam</a>
+            <button class="win-btn" id="import-latest-snap-btn">+ Ảnh vừa chụp</button>
+            <button class="win-btn" id="diary-upload-photo-btn">+ Ảnh / Sticker từ máy</button>
+            <input type="file" id="diary-photo-input" accept="image/*" multiple style="display:none;">
+            <button class="win-btn primary" id="random-collage-btn">🎲 Sticker Ngẫu Nhiên</button>
+          </div>
+          <button class="win-btn" id="save-diary-btn">💾 Lưu Trang Nhật Ký</button>
+        </div>
+
+        <div class="diary-stage-wrap" id="diary-stage-wrap">
+          <canvas id="diary-canvas"></canvas>
+        </div>
+
+        <div class="sticker-bar">
+          <div class="sticker-row">
+            <span style="font-size:11px;font-weight:bold;">Khổ trang:</span>
+            <select id="paper-size-preset" class="win-input" title="Chọn nhanh khổ giấy">
+              <option value="600x750">Dọc chuẩn (4:5)</option>
+              <option value="560x800">Dọc sổ tay (7:10)</option>
+              <option value="750x600">Ngang chuẩn (5:4)</option>
+              <option value="800x520">Ngang rộng (16:10)</option>
+              <option value="680x680">Vuông (1:1)</option>
+              <option value="custom">Tùy chỉnh...</option>
+            </select>
+            <button class="win-btn" id="swap-orientation-btn" style="padding:2px 7px;font-size:11px;" title="Đổi ngang / dọc">⇄ Xoay ngang/dọc</button>
+            <span style="font-size:11px;">Rộng:</span>
+            <input type="number" id="custom-width-input" class="win-input" style="width:62px;" min="300" max="1400" step="10" value="600">
+            <span style="font-size:11px;">Cao:</span>
+            <input type="number" id="custom-height-input" class="win-input" style="width:62px;" min="300" max="1400" step="10" value="750">
+            <button class="win-btn" id="apply-custom-size-btn" style="padding:2px 7px;font-size:11px;">Đổi cỡ</button>
+            <span class="size-readout" id="canvas-size-readout">600×750px</span>
+          </div>
+
+          <div class="sticker-row" style="justify-content: space-between;">
+            <div class="btn-group">
+              <span class="sel-badge" id="selection-label">Chưa chọn mục nào</span>
+              <button class="win-btn" id="bring-top-btn" style="padding:2px 6px;font-size:11px;" title="Đưa lên trên cùng">⤒ Trên cùng</button>
+              <button class="win-btn" id="bring-forward-btn" style="padding:2px 6px;font-size:11px;">↑ Nằm trước</button>
+              <button class="win-btn" id="send-backward-btn" style="padding:2px 6px;font-size:11px;">↓ Nằm sau</button>
+              <button class="win-btn" id="send-bottom-btn" style="padding:2px 6px;font-size:11px;" title="Đưa xuống dưới cùng">⤓ Dưới cùng</button>
+            </div>
+            <div class="btn-group">
+              <button class="win-btn" id="rot-left-btn" style="padding:2px 6px;font-size:11px;">↺</button>
+              <button class="win-btn" id="rot-right-btn" style="padding:2px 6px;font-size:11px;">↻</button>
+              <button class="win-btn" id="flip-h-btn" style="padding:2px 6px;font-size:11px;">↔</button>
+              <button class="win-btn" id="flip-v-btn" style="padding:2px 6px;font-size:11px;">↕</button>
+              <span style="font-size:11px;">Cỡ:</span>
+              <input type="range" id="diary-scale-slider" min="0.25" max="2.5" step="0.05" value="1" style="width:68px;">
+              <button class="win-btn" id="diary-del-btn" style="padding:2px 6px;font-size:11px;">Xóa</button>
+              <button class="win-btn" id="diary-clear-btn" style="padding:2px 6px;font-size:11px;">Xóa hết</button>
+            </div>
+          </div>
+
+          <div class="sticker-row">
+            <span style="font-size:11px;font-weight:bold;">Viền mục chọn:</span>
+            <select id="border-style-select" class="win-input">
+              <option value="none">Không viền</option>
+              <option value="solid">Viền liền</option>
+              <option value="dashed">Viền nét đứt</option>
+              <option value="sticker">Viền cắt sticker</option>
+            </select>
+            <input type="color" id="border-color-input" class="win-color" value="#ffffff" title="Màu viền">
+            <span style="font-size:11px;">Độ dày:</span>
+            <input type="range" id="border-width-slider" min="0" max="14" step="1" value="0" style="width:78px;">
+            <span id="border-width-val" style="font-size:11px;min-width:26px;">0px</span>
+          </div>
+
+          <div class="sticker-row">
+            <span style="font-size:11px;font-weight:bold;">Nền giấy:</span>
+            <button class="sticker-chip" data-paper="cream">Giấy kem cũ</button>
+            <button class="sticker-chip" data-paper="lined">Kẻ sọc ngang</button>
+            <button class="sticker-chip" data-paper="grid">Ô ly / Caro</button>
+            <button class="sticker-chip active" data-paper="newsprint">Giấy báo thật</button>
+            <button class="sticker-chip" data-paper="darkroom">Tối / Liminal</button>
+            <button class="sticker-chip" id="diary-upload-bg-btn">🖼 Nền từ máy</button>
+            <input type="file" id="diary-bg-input" accept="image/*" style="display:none;">
+          </div>
+
+          <div class="sticker-row">
+            <span style="font-size:11px;font-weight:bold;">Chữ:</span>
+            <input type="text" id="diary-text-input" class="win-input" style="flex:1;min-width:120px;" placeholder="Nhập chữ hoặc sửa chữ đang chọn...">
+            <select id="diary-font-select" class="win-input" title="Font chữ">
+              <option value='"Courier New", monospace'>Máy đánh chữ</option>
+              <option value='Georgia, "Times New Roman", serif'>Báo / Cổ điển</option>
+              <option value='"Impact", "Arial Black", sans-serif'>Tiêu đề đậm</option>
+              <option value='"Comic Sans MS", "Chalkboard SE", cursive'>Viết tay mềm</option>
+              <option value='"MS PGothic", sans-serif'>Nhật ký gốc</option>
+            </select>
+            <select id="diary-text-style" class="win-input" title="Kiểu chữ">
+              <option value="normal">Thường</option>
+              <option value="italic">Nghiêng</option>
+              <option value="bold">Đậm</option>
+              <option value="bold-italic">Đậm nghiêng</option>
+              <option value="badge">Nhãn giấy</option>
+            </select>
+            <span style="font-size:11px;">Chữ:</span>
+            <input type="color" id="diary-text-color" class="win-color" value="#14246b" title="Màu chữ">
+            <span style="font-size:11px;">Nền chữ:</span>
+            <input type="color" id="diary-text-bg" class="win-color" value="#fffbeb" title="Màu nền quanh chữ">
+            <select id="diary-text-bg-mode" class="win-input" title="Kiểu nền chữ">
+              <option value="auto">Tự động theo kiểu</option>
+              <option value="solid">Đổ nền vuông</option>
+              <option value="rounded">Đổ nền bo góc</option>
+              <option value="none">Trong suốt</option>
+            </select>
+            <input type="number" id="diary-text-size" class="win-input" style="width:48px;" min="10" max="72" value="22" title="Cỡ chữ">
+            <button class="win-btn" id="diary-add-text-btn" style="padding:3px 7px;font-size:11px;">+ Chèn</button>
+            <button class="win-btn" id="diary-update-text-btn" style="padding:3px 7px;font-size:11px;">Áp dụng</button>
+          </div>
+
+          <div class="sticker-row">
+            <span style="font-size:11px;font-weight:bold;">Sticker Vẽ & Pixel:</span>
+            <button class="sticker-chip active" data-cat="all">Tất cả</button>
+            <button class="sticker-chip" data-cat="scribble">✎ Nghệch ngoạc</button>
+            <button class="sticker-chip" data-cat="pixel">👾 Pixel</button>
+            <button class="sticker-chip" data-cat="cutout">🧾 Cắt dán</button>
+          </div>
+          <div class="sticker-row" id="vsticker-list"></div>
+
+          <div>
+            <div style="font-size:11px;font-weight:bold;margin-bottom:3px;">Chữ cắt dạng báo (bấm để chèn):</div>
+            <div class="cutout-alpha-grid" id="cutout-alpha-grid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./diary-stickers.js"></script>
+  <script>
+    const STORAGE_KEY_LATEST_PHOTO = 'ccd_latest_diary_photo';
+    const Lib = window.DiaryLibrary;
+
+    const stageWrap = document.getElementById('diary-stage-wrap');
+    const diaryCanvas = document.getElementById('diary-canvas');
+    const dCtx = diaryCanvas.getContext('2d');
+
+    let DW = 600;
+    let DH = 750;
+    diaryCanvas.width = DW;
+    diaryCanvas.height = DH;
+
+    const paperSizePreset = document.getElementById('paper-size-preset');
+    const swapOrientationBtn = document.getElementById('swap-orientation-btn');
+    const customWidthInput = document.getElementById('custom-width-input');
+    const customHeightInput = document.getElementById('custom-height-input');
+    const applyCustomSizeBtn = document.getElementById('apply-custom-size-btn');
+    const canvasSizeReadout = document.getElementById('canvas-size-readout');
+
+    const selectionLabel = document.getElementById('selection-label');
+    const importLatestSnapBtn = document.getElementById('import-latest-snap-btn');
+    const diaryUploadPhotoBtn = document.getElementById('diary-upload-photo-btn');
+    const diaryPhotoInput = document.getElementById('diary-photo-input');
+    const randomCollageBtn = document.getElementById('random-collage-btn');
+    const saveDiaryBtn = document.getElementById('save-diary-btn');
+
+    const paperChips = document.querySelectorAll('[data-paper]');
+    const diaryUploadBgBtn = document.getElementById('diary-upload-bg-btn');
+    const diaryBgInput = document.getElementById('diary-bg-input');
+
+    const catChips = document.querySelectorAll('[data-cat]');
+    const vstickerList = document.getElementById('vsticker-list');
+
+    const diaryTextInput = document.getElementById('diary-text-input');
+    const diaryFontSelect = document.getElementById('diary-font-select');
+    const diaryTextStyle = document.getElementById('diary-text-style');
+    const diaryTextColor = document.getElementById('diary-text-color');
+    const diaryTextBg = document.getElementById('diary-text-bg');
+    const diaryTextBgMode = document.getElementById('diary-text-bg-mode');
+    const diaryTextSize = document.getElementById('diary-text-size');
+    const diaryAddTextBtn = document.getElementById('diary-add-text-btn');
+    const diaryUpdateTextBtn = document.getElementById('diary-update-text-btn');
+
+    const bringTopBtn = document.getElementById('bring-top-btn');
+    const bringForwardBtn = document.getElementById('bring-forward-btn');
+    const sendBackwardBtn = document.getElementById('send-backward-btn');
+    const sendBottomBtn = document.getElementById('send-bottom-btn');
+    const rotLeftBtn = document.getElementById('rot-left-btn');
+    const rotRightBtn = document.getElementById('rot-right-btn');
+    const flipHBtn = document.getElementById('flip-h-btn');
+    const flipVBtn = document.getElementById('flip-v-btn');
+    const diaryScaleSlider = document.getElementById('diary-scale-slider');
+    const diaryDelBtn = document.getElementById('diary-del-btn');
+    const diaryClearBtn = document.getElementById('diary-clear-btn');
+
+    const borderStyleSelect = document.getElementById('border-style-select');
+    const borderColorInput = document.getElementById('border-color-input');
+    const borderWidthSlider = document.getElementById('border-width-slider');
+    const borderWidthVal = document.getElementById('border-width-val');
+
+    const alphaGrid = document.getElementById('cutout-alpha-grid');
+
+    let paperType = 'newsprint';
+    let customPaperImg = null;
+    let activeStickerCat = 'all';
+    let diaryItems = [];
+    let selectedDiaryIdx = -1;
+    let isDraggingDiary = false;
+    let dDragOffsetX = 0;
+    let dDragOffsetY = 0;
+
+    function syncStageAspect() {
+      stageWrap.style.aspectRatio = `${DW} / ${DH}`;
+      if (DW > DH) {
+        stageWrap.style.maxWidth = '100%';
+        stageWrap.style.width = '100%';
+      } else {
+        const ratio = DW / DH;
+        const maxH = 620;
+        const fittedW = Math.min(720, Math.round(maxH * ratio));
+        stageWrap.style.width = `${fittedW}px`;
+      }
+      customWidthInput.value = DW;
+      customHeightInput.value = DH;
+      canvasSizeReadout.textContent = `${DW}×${DH}px`;
+    }
+
+    function setDiaryDimensions(nextW, nextH, presetVal = 'custom') {
+      const clampedW = Math.max(300, Math.min(1400, Math.round(nextW) || 600));
+      const clampedH = Math.max(300, Math.min(1400, Math.round(nextH) || 750));
+      if (clampedW === DW && clampedH === DH) {
+        syncStageAspect();
+        return;
+      }
+
+      const rx = clampedW / DW;
+      const ry = clampedH / DH;
+      diaryItems.forEach((it) => {
+        it.x *= rx;
+        it.y *= ry;
+      });
+
+      DW = clampedW;
+      DH = clampedH;
+      diaryCanvas.width = DW;
+      diaryCanvas.height = DH;
+
+      const matchedOption = [...paperSizePreset.options].find((opt) => opt.value === `${DW}x${DH}`);
+      paperSizePreset.value = matchedOption ? matchedOption.value : presetVal;
+
+      syncStageAspect();
+      renderDiary();
+    }
+
+    paperSizePreset.addEventListener('change', () => {
+      const val = paperSizePreset.value;
+      if (val === 'custom') {
+        customWidthInput.focus();
+        return;
+      }
+      const [wStr, hStr] = val.split('x');
+      setDiaryDimensions(Number(wStr), Number(hStr), val);
+    });
+
+    swapOrientationBtn.addEventListener('click', () => {
+      setDiaryDimensions(DH, DW);
+    });
+
+    applyCustomSizeBtn.addEventListener('click', () => {
+      setDiaryDimensions(Number(customWidthInput.value), Number(customHeightInput.value), 'custom');
+    });
+
+    [customWidthInput, customHeightInput].forEach((inp) => {
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          applyCustomSizeBtn.click();
+        }
+      });
+    });
+
+    function buildStickerButtons() {
+      vstickerList.innerHTML = '';
+      Lib.STICKER_CATALOG
+        .filter((s) => activeStickerCat === 'all' || s.category === activeStickerCat)
+        .forEach((st) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sticker-chip';
+          btn.textContent = st.label;
+          btn.addEventListener('click', () => addCatalogSticker(st.id, st.label));
+          vstickerList.appendChild(btn);
+        });
+    }
+
+    catChips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        activeStickerCat = chip.dataset.cat;
+        catChips.forEach((c) => c.classList.toggle('active', c === chip));
+        buildStickerButtons();
+      });
+    });
+
+    Lib.ALPHABET.forEach((ch, i) => {
+      const pal = Lib.NEWSPRINT_CUTOUT_COLORS[i % Lib.NEWSPRINT_CUTOUT_COLORS.length];
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'alpha-tile';
+      tile.textContent = ch;
+      tile.style.background = pal.bg;
+      tile.style.color = pal.fg;
+      tile.style.fontFamily = pal.font;
+      tile.style.fontStyle = pal.style === 'italic' ? 'italic' : 'normal';
+      tile.style.fontWeight = pal.style === 'normal' ? 'normal' : 'bold';
+      tile.addEventListener('click', () => addCutoutLetterSticker(ch, pal));
+      alphaGrid.appendChild(tile);
+    });
+
+    function createBase({ kind, name, x, y, scale = 1, rot = 0, flipX = 1, flipY = 1, baseW = 80, baseH = 80 }) {
+      return {
+        kind,
+        name: name || kind,
+        x,
+        y,
+        scale,
+        rot,
+        flipX,
+        flipY,
+        baseW,
+        baseH,
+        borderStyle: 'none',
+        borderColor: '#ffffff',
+        borderWidth: 0
+      };
+    }
+
+    function getFontSpec(item) {
+      const isBold = item.style === 'bold' || item.style === 'bold-italic' || item.style === 'badge';
+      const isItalic = item.style === 'italic' || item.style === 'bold-italic';
+      return `${isItalic ? 'italic ' : ''}${isBold ? 'bold ' : ''}${item.fontSize}px ${item.fontFamily}`;
+    }
+
+    function measureTextItem(item) {
+      dCtx.save();
+      dCtx.font = getFontSpec(item);
+      const m = dCtx.measureText(item.text || ' ');
+      const padX = item.style === 'badge' ? 20 : 12;
+      const padY = item.style === 'badge' ? 14 : 10;
+      item.baseW = Math.max(36, m.width + padX);
+      item.baseH = Math.max(24, item.fontSize + padY);
+      dCtx.restore();
+    }
+
+    function shouldDrawTextBg(item) {
+      const mode = item.bgMode || 'auto';
+      return mode === 'solid' || mode === 'rounded' || (mode === 'auto' && item.style === 'badge');
+    }
+
+    function drawTextBgShape(ctx, item, w, h) {
+      if (!shouldDrawTextBg(item)) return;
+      ctx.fillStyle = item.bgColor || '#fffbeb';
+      if (item.bgMode === 'rounded') {
+        const rad = Math.min(10, h * 0.28);
+        ctx.beginPath();
+        ctx.roundRect(-w / 2, -h / 2, w, h, rad);
+        ctx.fill();
+      } else {
+        ctx.fillRect(-w / 2, -h / 2, w, h);
+      }
+    }
+
+    function addDiaryTextItem({ text, color, bgColor, bgMode, fontSize, fontFamily, style, x, y }) {
+      const clean = String(text || '').trim();
+      if (!clean) return;
+      const item = {
+        ...createBase({
+          kind: 'text',
+          name: `Chữ: "${clean.slice(0, 14)}"`,
+          x: x ?? DW / 2 + (Math.random() - 0.5) * 70,
+          y: y ?? DH * 0.72 + (Math.random() - 0.5) * 50,
+          scale: 1,
+          rot: (Math.random() - 0.5) * 0.12
+        }),
+        text: clean,
+        color: color || '#14246b',
+        bgColor: bgColor || diaryTextBg.value || '#fffbeb',
+        bgMode: bgMode || diaryTextBgMode.value || 'auto',
+        fontSize: parseInt(fontSize, 10) || 22,
+        fontFamily: fontFamily || diaryFontSelect.value,
+        style: style || diaryTextStyle.value
+      };
+      measureTextItem(item);
+      diaryItems.push(item);
+      selectedDiaryIdx = diaryItems.length - 1;
+      syncDiaryControls();
+      renderDiary();
+    }
+
+    function addCutoutLetterSticker(char, pal, x, y) {
+      const item = {
+        ...createBase({
+          kind: 'cutout',
+          name: `Chữ cắt [${char}]`,
+          x: x ?? DW / 2 + (Math.random() - 0.5) * 160,
+          y: y ?? DH / 2 + (Math.random() - 0.5) * 160,
+          scale: 1,
+          rot: (Math.random() - 0.5) * 0.36,
+          baseW: 36,
+          baseH: 38
+        }),
+        char,
+        bg: pal.bg,
+        fg: pal.fg,
+        fontFamily: pal.font,
+        style: pal.style
+      };
+      diaryItems.push(item);
+      selectedDiaryIdx = diaryItems.length - 1;
+      syncDiaryControls();
+      renderDiary();
+    }
+
+    function addCatalogSticker(id, label, x, y) {
+      const spec = Lib.STICKER_CATALOG.find((s) => s.id === id);
+      if (!spec) return;
+      const item = {
+        ...createBase({
+          kind: 'catalog',
+          name: label || spec.label,
+          x: x ?? DW / 2 + (Math.random() - 0.5) * 160,
+          y: y ?? DH / 2 + (Math.random() - 0.5) * 160,
+          scale: 1,
+          rot: (Math.random() - 0.5) * 0.25,
+          baseW: spec.w,
+          baseH: spec.h
+        }),
+        catalogId: spec.id
+      };
+      diaryItems.push(item);
+      selectedDiaryIdx = diaryItems.length - 1;
+      syncDiaryControls();
+      renderDiary();
+    }
+
+    function addPhotoItem(img, x, y, maxDim = 250, label = 'Ảnh / Sticker') {
+      const ratio = img.width / img.height || 1;
+      const baseW = ratio >= 1 ? maxDim : maxDim * ratio;
+      const baseH = ratio >= 1 ? maxDim / ratio : maxDim;
+
+      const item = {
+        ...createBase({
+          kind: 'photo',
+          name: label,
+          x: x ?? DW / 2,
+          y: y ?? DH * 0.38,
+          scale: 1,
+          rot: (Math.random() - 0.5) * 0.08,
+          baseW,
+          baseH
+        }),
+        img
+      };
+      diaryItems.push(item);
+      selectedDiaryIdx = diaryItems.length - 1;
+      syncDiaryControls();
+      renderDiary();
+    }
+
+    function syncDiaryControls() {
+      const item = diaryItems[selectedDiaryIdx];
+      if (!item) {
+        selectionLabel.textContent = 'Chưa chọn mục nào';
+        diaryScaleSlider.value = 1;
+        borderStyleSelect.value = 'none';
+        borderWidthSlider.value = 0;
+        borderWidthVal.textContent = '0px';
+        return;
+      }
+
+      selectionLabel.textContent = `Lớp ${selectedDiaryIdx + 1}/${diaryItems.length}: ${item.name}`;
+      diaryScaleSlider.value = item.scale;
+      borderStyleSelect.value = item.borderStyle || 'none';
+      borderColorInput.value = item.borderColor || '#ffffff';
+      borderWidthSlider.value = item.borderWidth || 0;
+      borderWidthVal.textContent = `${item.borderWidth || 0}px`;
+
+      if (item.kind === 'text') {
+        diaryTextInput.value = item.text;
+        diaryTextColor.value = item.color;
+        diaryTextBg.value = item.bgColor || '#fffbeb';
+        diaryTextBgMode.value = item.bgMode || 'auto';
+        diaryTextSize.value = item.fontSize;
+        if (item.fontFamily) diaryFontSelect.value = item.fontFamily;
+        if (item.style) diaryTextStyle.value = item.style;
+      }
+    }
+
+    function drawPaperBackground() {
+      if (paperType === 'custom' && customPaperImg) {
+        dCtx.save();
+        dCtx.drawImage(customPaperImg, 0, 0, DW, DH);
+        dCtx.restore();
+        return;
+      }
+
+      if (paperType === 'newsprint') {
+        Lib.drawRealNewsprintBackground(dCtx, DW, DH);
+        return;
+      }
+
+      dCtx.save();
+      if (paperType === 'cream') {
+        dCtx.fillStyle = '#f5efe0';
+        dCtx.fillRect(0, 0, DW, DH);
+      } else if (paperType === 'lined') {
+        dCtx.fillStyle = '#faf6eb';
+        dCtx.fillRect(0, 0, DW, DH);
+        dCtx.strokeStyle = 'rgba(70, 115, 165, 0.32)';
+        dCtx.lineWidth = 1;
+        for (let y = 36; y < DH; y += 26) {
+          dCtx.beginPath();
+          dCtx.moveTo(0, y);
+          dCtx.lineTo(DW, y);
+          dCtx.stroke();
+        }
+        dCtx.strokeStyle = 'rgba(205, 75, 75, 0.45)';
+        dCtx.beginPath();
+        dCtx.moveTo(54, 0);
+        dCtx.lineTo(54, DH);
+        dCtx.stroke();
+      } else if (paperType === 'grid') {
+        dCtx.fillStyle = '#f7f4ea';
+        dCtx.fillRect(0, 0, DW, DH);
+        dCtx.strokeStyle = 'rgba(110, 120, 115, 0.25)';
+        dCtx.lineWidth = 1;
+        for (let x = 0; x < DW; x += 24) {
+          dCtx.beginPath();
+          dCtx.moveTo(x, 0);
+          dCtx.lineTo(x, DH);
+          dCtx.stroke();
+        }
+        for (let y = 0; y < DH; y += 24) {
+          dCtx.beginPath();
+          dCtx.moveTo(0, y);
+          dCtx.lineTo(DW, y);
+          dCtx.stroke();
+        }
+      } else if (paperType === 'darkroom') {
+        dCtx.fillStyle = '#232825';
+        dCtx.fillRect(0, 0, DW, DH);
+      }
+      dCtx.restore();
+    }
+
+    function createShapeSilhouetteCanvas(item, w, h, pad) {
+      const off = document.createElement('canvas');
+      off.width = Math.ceil(w + pad * 2);
+      off.height = Math.ceil(h + pad * 2);
+      const sCtx = off.getContext('2d');
+
+      sCtx.translate(off.width / 2, off.height / 2);
+
+      if (item.kind === 'photo' && item.img) {
+        sCtx.drawImage(item.img, -w / 2, -h / 2, w, h);
+      } else if (item.kind === 'catalog') {
+        const baked = Lib.getBakedStickerImage(item.catalogId, item.baseW, item.baseH);
+        const ratioX = baked.width / item.baseW;
+        const ratioY = baked.height / item.baseH;
+        const dw = w * ratioX;
+        const dh = h * ratioY;
+        const isPixel = String(item.catalogId || '').startsWith('px_');
+        sCtx.imageSmoothingEnabled = !isPixel;
+        sCtx.drawImage(baked, -dw / 2, -dh / 2, dw, dh);
+        sCtx.imageSmoothingEnabled = true;
+      } else if (item.kind === 'cutout') {
+        sCtx.fillRect(-w / 2, -h / 2, w, h);
+      } else if (item.kind === 'text') {
+        if (shouldDrawTextBg(item)) {
+          if (item.bgMode === 'rounded') {
+            const rad = Math.min(10, h * 0.28);
+            sCtx.beginPath();
+            sCtx.roundRect(-w / 2, -h / 2, w, h, rad);
+            sCtx.fill();
+          } else {
+            sCtx.fillRect(-w / 2, -h / 2, w, h);
+          }
+        }
+        sCtx.font = getFontSpec(item);
+        sCtx.textAlign = 'center';
+        sCtx.textBaseline = 'middle';
+        sCtx.fillText(item.text, 0, 1);
+      }
+
+      sCtx.globalCompositeOperation = 'source-in';
+      sCtx.fillStyle = item.borderColor || '#ffffff';
+      sCtx.fillRect(-off.width / 2, -off.height / 2, off.width, off.height);
+      sCtx.globalCompositeOperation = 'source-over';
+
+      return off;
+    }
+
+    function drawShapedBorder(ctx, item, w, h) {
+      const bw = Number(item.borderWidth) || 0;
+      const style = item.borderStyle || 'none';
+      if (style === 'none' || bw <= 0) return;
+
+      const pad = bw + 6;
+      const sil = createShapeSilhouetteCanvas(item, w, h, pad);
+      const isPixel = item.kind === 'catalog' && String(item.catalogId || '').startsWith('px_');
+
+      ctx.save();
+      if (isPixel) {
+        ctx.imageSmoothingEnabled = false;
+      }
+
+      if (style === 'dashed') {
+        ctx.setLineDash([Math.max(4, bw * 2), Math.max(3, bw * 1.4)]);
+      }
+
+      const steps = style === 'sticker' ? 24 : 16;
+      const r = style === 'sticker' ? Math.max(2, bw * 0.85) : Math.max(1.5, bw * 0.65);
+      for (let i = 0; i < steps; i++) {
+        const ang = (i * Math.PI * 2) / steps;
+        const ox = Math.cos(ang) * r;
+        const oy = Math.sin(ang) * r;
+        ctx.drawImage(sil, -sil.width / 2 + ox, -sil.height / 2 + oy);
+      }
+
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    function renderDiary(showSelection = true) {
+      drawPaperBackground();
+
+      diaryItems.forEach((item, idx) => {
+        const w = item.baseW * item.scale;
+        const h = item.baseH * item.scale;
+        const isPixel = item.kind === 'catalog' && String(item.catalogId || '').startsWith('px_');
+
+        dCtx.save();
+        dCtx.translate(item.x, item.y);
+        dCtx.rotate(item.rot || 0);
+        dCtx.scale(item.flipX || 1, item.flipY || 1);
+
+        drawShapedBorder(dCtx, item, w, h);
+
+        if (item.kind === 'photo' && item.img) {
+          dCtx.drawImage(item.img, -w / 2, -h / 2, w, h);
+        } else if (item.kind === 'text') {
+          drawTextBgShape(dCtx, item, w, h);
+          dCtx.font = getFontSpec(item);
+          dCtx.fillStyle = item.color;
+          dCtx.textAlign = 'center';
+          dCtx.textBaseline = 'middle';
+          dCtx.fillText(item.text, 0, 1);
+        } else if (item.kind === 'cutout') {
+          dCtx.shadowColor = 'rgba(0, 0, 0, 0.22)';
+          dCtx.shadowBlur = 3;
+          dCtx.shadowOffsetY = 2;
+          dCtx.fillStyle = item.bg;
+          dCtx.fillRect(-w / 2, -h / 2, w, h);
+          dCtx.shadowColor = 'transparent';
+
+          dCtx.fillStyle = item.fg;
+          const weight = item.style === 'normal' ? 'normal' : 'bold';
+          const italic = item.style === 'italic' ? 'italic ' : '';
+          dCtx.font = `${italic}${weight} 20px ${item.fontFamily}`;
+          dCtx.textAlign = 'center';
+          dCtx.textBaseline = 'middle';
+          dCtx.fillText(item.char, 0, 1);
+        } else if (item.kind === 'catalog') {
+          const baked = Lib.getBakedStickerImage(item.catalogId, item.baseW, item.baseH);
+          const ratioX = baked.width / item.baseW;
+          const ratioY = baked.height / item.baseH;
+          dCtx.imageSmoothingEnabled = !isPixel;
+          dCtx.drawImage(baked, (-w * ratioX) / 2, (-h * ratioY) / 2, w * ratioX, h * ratioY);
+          dCtx.imageSmoothingEnabled = true;
+        }
+
+        if (showSelection && idx === selectedDiaryIdx) {
+          dCtx.strokeStyle = '#0a246a';
+          dCtx.setLineDash([4, 3]);
+          dCtx.lineWidth = 1.6;
+          dCtx.strokeRect(-w / 2 - 6, -h / 2 - 6, w + 12, h + 12);
+          dCtx.setLineDash([]);
+        }
+
+        dCtx.restore();
+      });
+    }
+
+    function loadLatestPhotoFromStorage(showAlertIfEmpty = false) {
+      const dataUrl = localStorage.getItem(STORAGE_KEY_LATEST_PHOTO);
+      if (!dataUrl) {
+        if (showAlertIfEmpty) {
+          alert('Chưa có ảnh chụp mới từ trang Cam! Hãy chụp ảnh ở index.html trước nhé.');
+        }
+        return false;
+      }
+      const img = new Image();
+      img.onload = () => {
+        addPhotoItem(img, DW * 0.5, DH * 0.36, 275, 'Ảnh vừa chụp');
+        addCatalogSticker('rl_tape_y', 'Băng keo vàng', DW * 0.5 - 105, DH * 0.36 - 92);
+        addCatalogSticker('rl_tape_y', 'Băng keo vàng', DW * 0.5 + 105, DH * 0.36 - 92);
+      };
+      img.src = dataUrl;
+      return true;
+    }
+
+    function seedInitialDiaryTemplate() {
+      addDiaryTextItem({
+        text: "MEMORIES '03 // NHẬT KÝ",
+        color: '#14246b',
+        bgColor: '#fffbeb',
+        bgMode: 'auto',
+        fontSize: 22,
+        fontFamily: '"Courier New", monospace',
+        style: 'bold',
+        x: DW / 2,
+        y: 108
+      });
+      addCatalogSticker('sc_fish', '✎ Cá phác thảo', DW * 0.3, DH * 0.38);
+      addCatalogSticker('px_tv', '👾 Tivi Pixel', DW * 0.7, DH * 0.39);
+      addCatalogSticker('sc_star', '✎ Sao nguệch ngoạc', DW * 0.2, DH * 0.74);
+      addCatalogSticker('px_heart', '👾 Tim Pixel', DW * 0.8, DH * 0.73);
+      renderDiary();
+    }
+
+    importLatestSnapBtn.addEventListener('click', () => loadLatestPhotoFromStorage(true));
+    diaryUploadPhotoBtn.addEventListener('click', () => diaryPhotoInput.click());
+
+    diaryPhotoInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []);
+      files.forEach((file, i) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            addPhotoItem(img, DW / 2 + (i - 0.5) * 30, DH / 2 + (i - 0.5) * 30, 185, file.name.slice(0, 14));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+      diaryPhotoInput.value = '';
+    });
+
+    diaryUploadBgBtn.addEventListener('click', () => diaryBgInput.click());
+
+    diaryBgInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          customPaperImg = img;
+          paperType = 'custom';
+          paperChips.forEach((c) => c.classList.remove('active'));
+          diaryUploadBgBtn.classList.add('active');
+          renderDiary();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+      diaryBgInput.value = '';
+    });
+
+    paperChips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        paperType = chip.dataset.paper;
+        diaryUploadBgBtn.classList.remove('active');
+        paperChips.forEach((c) => c.classList.toggle('active', c === chip));
+        renderDiary();
+      });
+    });
+
+    diaryAddTextBtn.addEventListener('click', () => {
+      addDiaryTextItem({
+        text: diaryTextInput.value,
+        color: diaryTextColor.value,
+        bgColor: diaryTextBg.value,
+        bgMode: diaryTextBgMode.value,
+        fontSize: diaryTextSize.value,
+        fontFamily: diaryFontSelect.value,
+        style: diaryTextStyle.value
+      });
+      diaryTextInput.value = '';
+    });
+
+    diaryTextInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        diaryAddTextBtn.click();
+      }
+    });
+
+    function applyTextFormat() {
+      let item = diaryItems[selectedDiaryIdx];
+      if (!item || item.kind !== 'text') {
+        const lastTextIdx = [...diaryItems].map((it, i) => (it.kind === 'text' ? i : -1)).filter((i) => i >= 0).pop();
+        if (lastTextIdx !== undefined) {
+          selectedDiaryIdx = lastTextIdx;
+          item = diaryItems[selectedDiaryIdx];
+        } else {
+          return;
+        }
+      }
+      const next = diaryTextInput.value.trim();
+      if (next) {
+        item.text = next;
+        item.name = `Chữ: "${next.slice(0, 14)}"`;
+      }
+      item.color = diaryTextColor.value;
+      item.bgColor = diaryTextBg.value;
+      item.bgMode = diaryTextBgMode.value;
+      item.fontFamily = diaryFontSelect.value;
+      item.style = diaryTextStyle.value;
+      item.fontSize = Math.max(10, Math.min(72, parseInt(diaryTextSize.value, 10) || 22));
+      measureTextItem(item);
+      syncDiaryControls();
+      renderDiary();
+    }
+
+    diaryUpdateTextBtn.addEventListener('click', applyTextFormat);
+    diaryFontSelect.addEventListener('change', applyTextFormat);
+    diaryTextStyle.addEventListener('change', applyTextFormat);
+    diaryTextColor.addEventListener('input', applyTextFormat);
+    diaryTextBg.addEventListener('input', applyTextFormat);
+    diaryTextBgMode.addEventListener('change', applyTextFormat);
+    diaryTextSize.addEventListener('input', applyTextFormat);
+
+    function applyBorderSettings() {
+      const item = diaryItems[selectedDiaryIdx];
+      if (!item) return;
+      item.borderStyle = borderStyleSelect.value;
+      item.borderColor = borderColorInput.value;
+      let bw = parseInt(borderWidthSlider.value, 10) || 0;
+      if (item.borderStyle !== 'none' && bw === 0) {
+        bw = 4;
+        borderWidthSlider.value = 4;
+      }
+      item.borderWidth = bw;
+      borderWidthVal.textContent = `${bw}px`;
+      renderDiary();
+    }
+
+    borderStyleSelect.addEventListener('change', applyBorderSettings);
+    borderColorInput.addEventListener('input', applyBorderSettings);
+    borderWidthSlider.addEventListener('input', applyBorderSettings);
+
+    bringTopBtn.addEventListener('click', () => {
+      if (selectedDiaryIdx < 0 || selectedDiaryIdx >= diaryItems.length - 1) return;
+      const [item] = diaryItems.splice(selectedDiaryIdx, 1);
+      diaryItems.push(item);
+      selectedDiaryIdx = diaryItems.length - 1;
+      syncDiaryControls();
+      renderDiary();
+    });
+
+    bringForwardBtn.addEventListener('click', () => {
+      if (selectedDiaryIdx < 0 || selectedDiaryIdx >= diaryItems.length - 1) return;
+      const [item] = diaryItems.splice(selectedDiaryIdx, 1);
+      diaryItems.splice(selectedDiaryIdx + 1, 0, item);
+      selectedDiaryIdx += 1;
+      syncDiaryControls();
+      renderDiary();
+    });
+
+    sendBackwardBtn.addEventListener('click', () => {
+      if (selectedDiaryIdx <= 0) return;
+      const [item] = diaryItems.splice(selectedDiaryIdx, 1);
+      diaryItems.splice(selectedDiaryIdx - 1, 0, item);
+      selectedDiaryIdx -= 1;
+      syncDiaryControls();
+      renderDiary();
+    });
+
+    sendBottomBtn.addEventListener('click', () => {
+      if (selectedDiaryIdx <= 0) return;
+      const [item] = diaryItems.splice(selectedDiaryIdx, 1);
+      diaryItems.unshift(item);
+      selectedDiaryIdx = 0;
+      syncDiaryControls();
+      renderDiary();
+    });
+
+    randomCollageBtn.addEventListener('click', () => {
+      const count = 4 + Math.floor(Math.random() * 4);
+      for (let i = 0; i < count; i++) {
+        if (Math.random() < 0.35) {
+          const ch = Lib.ALPHABET[Math.floor(Math.random() * Lib.ALPHABET.length)];
+          const pal = Lib.NEWSPRINT_CUTOUT_COLORS[Math.floor(Math.random() * Lib.NEWSPRINT_CUTOUT_COLORS.length)];
+          addCutoutLetterSticker(ch, pal);
+        } else {
+          const spec = Lib.STICKER_CATALOG[Math.floor(Math.random() * Lib.STICKER_CATALOG.length)];
+          addCatalogSticker(spec.id, spec.label);
+        }
+      }
+      renderDiary();
+    });
+
+    rotLeftBtn.addEventListener('click', () => {
+      const item = diaryItems[selectedDiaryIdx];
+      if (!item) return;
+      item.rot = (item.rot || 0) - Math.PI / 8;
+      renderDiary();
+    });
+
+    rotRightBtn.addEventListener('click', () => {
+      const item = diaryItems[selectedDiaryIdx];
+      if (!item) return;
+      item.rot = (item.rot || 0) + Math.PI / 8;
+      renderDiary();
+    });
+
+    flipHBtn.addEventListener('click', () => {
+      const item = diaryItems[selectedDiaryIdx];
+      if (!item) return;
+      item.flipX = (item.flipX || 1) * -1;
+      renderDiary();
+    });
+
+    flipVBtn.addEventListener('click', () => {
+      const item = diaryItems[selectedDiaryIdx];
+      if (!item) return;
+      item.flipY = (item.flipY || 1) * -1;
+      renderDiary();
+    });
+
+    diaryScaleSlider.addEventListener('input', () => {
+      const item = diaryItems[selectedDiaryIdx];
+      if (!item) return;
+      item.scale = parseFloat(diaryScaleSlider.value);
+      renderDiary();
+    });
+
+    diaryDelBtn.addEventListener('click', () => {
+      if (selectedDiaryIdx >= 0) {
+        diaryItems.splice(selectedDiaryIdx, 1);
+        selectedDiaryIdx = diaryItems.length - 1;
+        syncDiaryControls();
+        renderDiary();
+      }
+    });
+
+    diaryClearBtn.addEventListener('click', () => {
+      diaryItems = [];
+      selectedDiaryIdx = -1;
+      syncDiaryControls();
+      renderDiary();
+    });
+
+    function getDiaryCoords(e) {
+      const rect = diaryCanvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: ((clientX - rect.left) / rect.width) * DW,
+        y: ((clientY - rect.top) / rect.height) * DH
+      };
+    }
+
+    function onDiaryDown(e) {
+      const pos = getDiaryCoords(e);
+      for (let i = diaryItems.length - 1; i >= 0; i--) {
+        const it = diaryItems[i];
+        const halfW = (it.baseW * it.scale) / 2 + 10;
+        const halfH = (it.baseH * it.scale) / 2 + 10;
+        if (Math.abs(pos.x - it.x) <= halfW && Math.abs(pos.y - it.y) <= halfH) {
+          selectedDiaryIdx = i;
+          syncDiaryControls();
+          isDraggingDiary = true;
+          dDragOffsetX = pos.x - it.x;
+          dDragOffsetY = pos.y - it.y;
+          renderDiary();
+          return;
+        }
+      }
+      selectedDiaryIdx = -1;
+      syncDiaryControls();
+      renderDiary();
+    }
+
+    function onDiaryMove(e) {
+      if (!isDraggingDiary || selectedDiaryIdx < 0) return;
+      if (e.cancelable) e.preventDefault();
+      const pos = getDiaryCoords(e);
+      diaryItems[selectedDiaryIdx].x = pos.x - dDragOffsetX;
+      diaryItems[selectedDiaryIdx].y = pos.y - dDragOffsetY;
+      renderDiary();
+    }
+
+    function onDiaryUp() {
+      isDraggingDiary = false;
+    }
+
+    diaryCanvas.addEventListener('mousedown', onDiaryDown);
+    window.addEventListener('mousemove', onDiaryMove);
+    window.addEventListener('mouseup', onDiaryUp);
+
+    diaryCanvas.addEventListener('touchstart', onDiaryDown, { passive: false });
+    window.addEventListener('touchmove', onDiaryMove, { passive: false });
+    window.addEventListener('touchend', onDiaryUp);
+
+    saveDiaryBtn.addEventListener('click', async () => {
+      renderDiary(false);
+      const dataUrl = diaryCanvas.toDataURL('image/png');
+      renderDiary(true);
+
+      const filename = `diary-page-${Date.now()}.png`;
+      if (navigator.canShare && navigator.share) {
+        try {
+          const res = await fetch(dataUrl);
+          const blob = await res.blob();
+          const file = new File([blob], filename, { type: 'image/png' });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file] });
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      const win = window.open('', '_blank');
+      if (win) {
+        win.document.write(`<img src="${dataUrl}" style="max-width:100%;height:auto;display:block;margin:auto;">`);
+        win.document.close();
+      } else {
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = filename;
+        a.click();
+      }
+    });
+
+    syncStageAspect();
+    buildStickerButtons();
+    seedInitialDiaryTemplate();
+  </script>
+</body>
+</html>
