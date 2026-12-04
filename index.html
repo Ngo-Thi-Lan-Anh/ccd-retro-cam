@@ -367,6 +367,7 @@
             <button class="win-btn" data-mode="vivid">MÀU: Rực Rỡ</button>
             <button class="win-btn" data-mode="dreamy">MÀU: Liminal / Grunge</button>
             <button class="win-btn" data-mode="bluecast">MÀU: Ám Xanh Dương</button>
+            <button class="win-btn" id="toggle-stripes">KẺ SỌC: TẮT</button>
             <button class="win-btn active" id="toggle-hud">HUD: BẬT</button>
             <button class="win-btn" id="flip-cam">⇄ ĐỔI CAM</button>
           </div>
@@ -374,6 +375,19 @@
         </div>
 
         <div class="sticker-bar">
+          <div class="sticker-row" style="justify-content: space-between;">
+            <div class="btn-group">
+              <span style="font-size:11px;font-weight:bold;">Kéo ngang:</span>
+              <input type="range" id="stretch-x-slider" min="0.6" max="1.6" step="0.02" value="1" style="width:76px;">
+              <span id="stretch-x-val" style="font-size:11px;min-width:34px;">1.00x</span>
+
+              <span style="font-size:11px;font-weight:bold;margin-left:4px;">Kéo dọc:</span>
+              <input type="range" id="stretch-y-slider" min="0.6" max="1.6" step="0.02" value="1" style="width:76px;">
+              <span id="stretch-y-val" style="font-size:11px;min-width:34px;">1.00x</span>
+            </div>
+            <button class="win-btn" id="reset-stretch-btn" style="padding:2px 7px;font-size:11px;">Reset tỉ lệ</button>
+          </div>
+
           <div class="sticker-row">
             <span style="font-size:11px;font-weight:bold;">[Sticker]:</span>
             <button class="sticker-chip" data-type="stamp" data-text="REC ●">REC ●</button>
@@ -470,9 +484,16 @@
     const snapBtn = document.getElementById('snap-btn');
     const recBtn = document.getElementById('rec-btn');
     const modeButtons = document.querySelectorAll('[data-mode]');
+    const toggleStripesBtn = document.getElementById('toggle-stripes');
     const toggleHudBtn = document.getElementById('toggle-hud');
     const flipCamBtn = document.getElementById('flip-cam');
     const statusText = document.getElementById('status');
+
+    const stretchXSlider = document.getElementById('stretch-x-slider');
+    const stretchYSlider = document.getElementById('stretch-y-slider');
+    const stretchXVal = document.getElementById('stretch-x-val');
+    const stretchYVal = document.getElementById('stretch-y-val');
+    const resetStretchBtn = document.getElementById('reset-stretch-btn');
 
     const videoBox = document.getElementById('video-box');
     const previewPlayer = document.getElementById('preview-player');
@@ -502,6 +523,9 @@
     customDateInput.value = getDefaultJpDateString();
 
     let showHud = true;
+    let showStripes = false;
+    let stretchX = 1.0;
+    let stretchY = 1.0;
     let colorMode = 'everyday';
     let facingMode = 'user';
     let currentStream = null;
@@ -584,23 +608,84 @@
       }
     }
 
+    function syncStretchReadout() {
+      stretchXVal.textContent = `${stretchX.toFixed(2)}x`;
+      stretchYVal.textContent = `${stretchY.toFixed(2)}x`;
+    }
+
+    stretchXSlider.addEventListener('input', () => {
+      stretchX = parseFloat(stretchXSlider.value) || 1;
+      syncStretchReadout();
+    });
+
+    stretchYSlider.addEventListener('input', () => {
+      stretchY = parseFloat(stretchYSlider.value) || 1;
+      syncStretchReadout();
+    });
+
+    resetStretchBtn.addEventListener('click', () => {
+      stretchX = 1;
+      stretchY = 1;
+      stretchXSlider.value = 1;
+      stretchYSlider.value = 1;
+      syncStretchReadout();
+    });
+
     function drawCameraScene(includeSelection) {
+      ctx.fillStyle = '#111613';
+      ctx.fillRect(0, 0, W, H);
+
+      const vw = video.videoWidth || W;
+      const vh = video.videoHeight || H;
+      const targetRatio = W / H;
+      const srcRatio = vw / vh;
+
+      let sx = 0;
+      let sy = 0;
+      let sw = vw;
+      let sh = vh;
+
+      if (srcRatio > targetRatio) {
+        sw = vh * targetRatio;
+        sx = (vw - sw) / 2;
+      } else if (srcRatio < targetRatio) {
+        sh = vw / targetRatio;
+        sy = (vh - sh) / 2;
+      }
+
+      const drawW = W * stretchX;
+      const drawH = H * stretchY;
+      const drawX = (W - drawW) / 2;
+      const drawY = (H - drawH) / 2;
+
       ctx.save();
       if (facingMode === 'user') {
+        ctx.translate(W, 0);
         ctx.scale(-1, 1);
-        ctx.drawImage(video, -W, 0, W, H);
-      } else {
-        ctx.drawImage(video, 0, 0, W, H);
       }
+      ctx.drawImage(video, sx, sy, sw, sh, drawX, drawY, drawW, drawH);
       ctx.restore();
 
       applyRetroColorFilter();
+
+      if (showStripes) {
+        drawStripeOverlay();
+      }
 
       if (showHud) {
         updateAndDrawRealTracking();
       }
 
       drawAllStickers(ctx, includeSelection);
+    }
+
+    function drawStripeOverlay() {
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+      for (let y = 0; y < H; y += 4) {
+        ctx.fillRect(0, y, W, 1.5);
+      }
+      ctx.restore();
     }
 
     let lastDetectTime = 0;
@@ -1121,32 +1206,14 @@
       syncEditInputWithSelection();
     });
 
-    async function shareOrOpenMedia(url, filename, mimeType) {
-      if (navigator.canShare && navigator.share) {
-        try {
-          const res = await fetch(url);
-          const blob = await res.blob();
-          const file = new File([blob], filename, { type: mimeType || blob.type });
-          if (navigator.canShare({ files: [file] })) {
-            await navigator.share({ files: [file] });
-            return;
-          }
-        } catch (err) {
-          if (err && err.name === 'AbortError') return;
-        }
-      }
-
-      const win = window.open('', '_blank');
-      if (win) {
-        if ((mimeType || '').startsWith('video/')) {
-          win.document.write(`<video src="${url}" controls autoplay playsinline style="max-width:100%;height:auto;display:block;margin:auto;background:#000;"></video>`);
-        } else {
-          win.document.write(`<img src="${url}" style="max-width:100%;height:auto;display:block;margin:auto;">`);
-        }
-        win.document.close();
-      } else {
-        window.location.href = url;
-      }
+    function triggerDirectDownload(url, filename) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
     }
 
     function getSupportedMimeType() {
@@ -1195,11 +1262,12 @@
           lastVideoUrl = URL.createObjectURL(blob);
 
           previewPlayer.src = lastVideoUrl;
+          previewPlayer.load();
           downloadVideoLink.href = lastVideoUrl;
           downloadVideoLink.download = filename;
           downloadVideoLink.onclick = (e) => {
             e.preventDefault();
-            shareOrOpenMedia(lastVideoUrl, filename, finalType);
+            triggerDirectDownload(lastVideoUrl, filename);
           };
           videoInfo.textContent = `FILE: .${ext.toUpperCase()} (${(blob.size / 1024).toFixed(0)} KB)`;
           videoBox.classList.add('visible');
@@ -1342,7 +1410,7 @@
           dlLink.onclick = (e) => {
             e.preventDefault();
             const fullUrl = buildFullFramedExportDataUrl(photo);
-            shareOrOpenMedia(fullUrl, `ccd-fullframe-${photo.id}.png`, 'image/png');
+            triggerDirectDownload(fullUrl, `ccd-fullframe-${photo.id}.png`);
           };
         } else {
           idBox.textContent = defaultIds[idx];
@@ -1358,6 +1426,12 @@
         colorMode = btn.dataset.mode;
         modeButtons.forEach((b) => b.classList.toggle('active', b === btn));
       });
+    });
+
+    toggleStripesBtn.addEventListener('click', () => {
+      showStripes = !showStripes;
+      toggleStripesBtn.classList.toggle('active', showStripes);
+      toggleStripesBtn.textContent = `KẺ SỌC: ${showStripes ? 'BẬT' : 'TẮT'}`;
     });
 
     toggleHudBtn.addEventListener('click', () => {

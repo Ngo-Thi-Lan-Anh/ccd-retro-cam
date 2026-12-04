@@ -494,6 +494,16 @@
     let dDragOffsetX = 0;
     let dDragOffsetY = 0;
 
+    function triggerDirectDownload(href, filename) {
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = filename;
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
     function syncStageAspect() {
       stageWrap.style.aspectRatio = `${DW} / ${DH}`;
       if (DW > DH) {
@@ -979,7 +989,7 @@
       const dataUrl = localStorage.getItem(STORAGE_KEY_LATEST_PHOTO);
       if (!dataUrl) {
         if (showAlertIfEmpty) {
-          alert('Chưa có ảnh chụp mới từ trang Cam! Hãy chụp ảnh ở index.html trước nhé.');
+          alert('Chưa có ảnh chụp mới từ trang Cam! Hãy chụp và bấm "Gửi sang Nhật Ký" ở index.html trước nhé.');
         }
         return false;
       }
@@ -1289,36 +1299,11 @@
     window.addEventListener('touchmove', onDiaryMove, { passive: false });
     window.addEventListener('touchend', onDiaryUp);
 
-    saveDiaryBtn.addEventListener('click', async () => {
+    saveDiaryBtn.addEventListener('click', () => {
       renderDiary(false);
       const dataUrl = diaryCanvas.toDataURL('image/png');
       renderDiary(true);
-
-      const filename = `diary-page-${Date.now()}.png`;
-      if (navigator.canShare && navigator.share) {
-        try {
-          const res = await fetch(dataUrl);
-          const blob = await res.blob();
-          const file = new File([blob], filename, { type: 'image/png' });
-          if (navigator.canShare({ files: [file] })) {
-            await navigator.share({ files: [file] });
-            return;
-          }
-        } catch (err) {
-          if (err && err.name === 'AbortError') return;
-        }
-      }
-
-      const win = window.open('', '_blank');
-      if (win) {
-        win.document.write(`<img src="${dataUrl}" style="max-width:100%;height:auto;display:block;margin:auto;">`);
-        win.document.close();
-      } else {
-        const a = document.createElement('a');
-        a.href = dataUrl;
-        a.download = filename;
-        a.click();
-      }
+      triggerDirectDownload(dataUrl, `diary-page-${Date.now()}.png`);
     });
 
     syncStageAspect();
