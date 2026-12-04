@@ -681,13 +681,14 @@
 
     function drawStripeOverlay() {
       ctx.save();
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
-      for (let y = 0; y < H; y += 4) {
-        ctx.fillRect(0, y, W, 1.5);
+      for (let y = 0; y < H; y += 2) {
+        ctx.fillStyle = 'rgba(255, 252, 235, 0.025)';
+        ctx.fillRect(0, y, W, 1);
+        ctx.fillStyle = 'rgba(18, 22, 18, 0.022)';
+        ctx.fillRect(0, y + 1, W, 1);
       }
       ctx.restore();
     }
-
     let lastDetectTime = 0;
 
     async function renderLoop(timestamp) {
