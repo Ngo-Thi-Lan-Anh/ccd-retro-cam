@@ -1,4 +1,98 @@
-<!DOCTYPE html>
+
+          fullCtx.strokeRect(sx, slotY, slotW, slotH);
+        } else {
+          drawWin3DBorder(fullCtx, sx - 1, slotY - 1, slotW + 2, slotH + 2, true);
+        }
+      }
+
+      return fullExportCanvas.toDataURL('image/png');
+    }
+
+    function refreshGalleryUI() {
+      const defaultIds = ['00000009', '00000107', '00000241'];
+
+      for (let idx = 0; idx < 3; idx++) {
+        const photo = capturedPhotos[idx];
+        const slot = document.getElementById(`slot-${idx}`);
+        const idBox = document.getElementById(`id-${idx}`);
+        const dlLink = document.getElementById(`dl-${idx}`);
+
+        if (photo) {
+          idBox.textContent = photo.id;
+          slot.innerHTML = `<img src="${photo.url}" alt="Capture ${idx + 1}">`;
+          dlLink.style.visibility = 'visible';
+          dlLink.onclick = (e) => {
+            e.preventDefault();
+            const fullUrl = buildFullFramedExportDataUrl(photo);
+            triggerDirectDownload(fullUrl, `ccd-fullframe-${photo.id}.png`);
+          };
+        } else {
+          idBox.textContent = defaultIds[idx];
+          slot.innerHTML = `<span class="placeholder-txt">NO DATA</span>`;
+          dlLink.style.visibility = 'hidden';
+          dlLink.onclick = null;
+        }
+      }
+    }
+
+    modeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        colorMode = btn.dataset.mode;
+        modeButtons.forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+
+    toggleStripesBtn.addEventListener('click', () => {
+      showStripes = !showStripes;
+      toggleStripesBtn.classList.toggle('active', showStripes);
+      toggleStripesBtn.textContent = `KẺ SỌC: ${showStripes ? 'BẬT' : 'TẮT'}`;
+    });
+
+    toggleHudBtn.addEventListener('click', () => {
+      showHud = !showHud;
+      toggleHudBtn.classList.toggle('active', showHud);
+      toggleHudBtn.textContent = `HUD: ${showHud ? 'BẬT' : 'TẮT'}`;
+    });
+
+    flipCamBtn.addEventListener('click', () => {
+      facingMode = (facingMode === 'user') ? 'environment' : 'user';
+      smoothFaces = [];
+      lastKnownFace = null;
+      startCamera();
+    });
+
+    snapBtn.addEventListener('click', () => {
+      const prevSelected = selectedStickerIdx;
+      selectedStickerIdx = -1;
+      drawCameraScene(false);
+
+      const randomId = String(Math.floor(10000000 + Math.random() * 89999999));
+      const shotUrl = canvas.toDataURL('image/png');
+      const shotImg = new Image();
+      shotImg.src = shotUrl;
+
+      selectedStickerIdx = prevSelected;
+
+      try {
+        localStorage.setItem(STORAGE_KEY_LATEST_PHOTO, shotUrl);
+      } catch (_) {}
+
+      capturedPhotos.unshift({
+        url: shotUrl,
+        img: shotImg,
+        id: randomId
+      });
+      if (capturedPhotos.length > 3) capturedPhotos.pop();
+
+      shotImg.onload = () => {
+        refreshGalleryUI();
+      };
+    });
+
+    startCamera().then(() => requestAnimationFrame(renderLoop));
+  </script>
+</body>
+</html><!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
@@ -729,18 +823,16 @@
       drawAllStickers(ctx, includeSelection);
     }
 
-    // Dải sọc ngang mềm, chìm nhẹ kiểu nhiễu ngang cảm biến cũ như ảnh mẫu[cite: 9, 10]
+    // Dựa trên đoạn `y += 3, rgba(15, 25, 18, 0.06)` trong code cũ, làm mềm nhẹ để không bị cứng
     function drawStripeOverlay() {
       stripeCtx.clearRect(0, 0, W, H);
-      for (let y = 0; y < H; y += 5) {
-        stripeCtx.fillStyle = 'rgba(218, 226, 198, 0.14)';
-        stripeCtx.fillRect(0, y, W, 1.5);
-        stripeCtx.fillStyle = 'rgba(38, 46, 36, 0.08)';
-        stripeCtx.fillRect(0, y + 2.5, W, 1);
+      stripeCtx.fillStyle = 'rgba(15, 25, 18, 0.09)';
+      for (let y = 0; y < H; y += 3) {
+        stripeCtx.fillRect(0, y, W, 1);
       }
 
       ctx.save();
-      ctx.filter = 'blur(0.75px)';
+      ctx.filter = 'blur(0.6px)';
       ctx.drawImage(stripeCanvas, 0, 0);
       ctx.filter = 'none';
       ctx.restore();
